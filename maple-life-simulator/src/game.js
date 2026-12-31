@@ -70,6 +70,10 @@ function createMonsters(map,spawnPoints=null){
 }
 const mapSpawnCache=new Map();let mapLoadToken=0;
 async function getMapSpawnPoints(mapId,map){
+ // 暂停使用尚未校准的 API foothold：错误平台坐标会让角色持续坠落。
+ // 初版统一使用可见的训练地面，待真实地图碰撞数据校准后再启用多层平台。
+ return [];
+
  if(mapSpawnCache.has(mapId)){const cached=mapSpawnCache.get(mapId);mapPhysics={platforms:cached.platforms,bounds:cached.bounds,spawnPoints:cached.points};return cached.points;}
  let data=null;
  for(const version of ['CMS/148','GMS/83']){try{const response=await fetch('https://maplestory.io/api/'+version+'/map/'+mapId,{mode:'cors'});if(response.ok){data=await response.json();break}}catch(e){}}
@@ -131,10 +135,19 @@ function drawBackground(){
  ctx.fillStyle='#8fd3e8';ctx.fillRect(0,0,W,H);
  if(art.map.complete&&art.map.naturalWidth)ctx.drawImage(art.map,-world.camera,0,world.width,H)
  else{ctx.fillStyle='#416d87';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('正在载入 '+game.mapName+' …',W/2,H/2)}
+ // 稳定的训练地面：不依赖未经校准的地图物理数据。
+ rect(0,GROUND,W,H-GROUND,'#8a603b');rect(0,GROUND,W,7,'#78a84c');rect(0,GROUND+7,W,3,'#b1cf69');
 }
 function drawSprite(image,x,feetY,scale=0.72,flip=false){if(!image||!image.complete||!image.naturalWidth)return false;const w=image.naturalWidth*scale,h=image.naturalHeight*scale;ctx.save();if(flip){ctx.translate(x,0);ctx.scale(-1,1);ctx.drawImage(image,-w/2,feetY-h,w,h)}else ctx.drawImage(image,x-w/2,feetY-h,w,h);ctx.restore();return true}
 function drawPlayer(){const ready=image=>!!(image&&image.complete&&image.naturalWidth>0);const moving=Math.abs(game.vx)>5;let image;if(game.attackAnim>0){const progress=1-game.attackAnim/.42;const index=Math.min(art.attack.length-1,Math.floor(progress*art.attack.length));image=art.attack[index];if(!ready(image))image=art.attack.find(ready)}else image=moving?art.walk[Math.floor(game.frame*10)%art.walk.length]:art.stand;if(!ready(image))image=ready(art.stand)?art.stand:(art.walk.find(ready)||null);if(!drawSprite(image,game.x-world.camera,game.y,0.72,game.face>0)){const x=game.x-world.camera;ctx.fillStyle='#315cba';ctx.fillRect(x-10,game.y-38,20,28);ctx.fillStyle='#f1c6a0';ctx.beginPath();ctx.arc(x,game.y-46,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('初心者',x,game.y-60)}}
-function drawMonster(m){if(!m.alive)return;const image=mobArt[mobs[m.type].id];drawSprite(image,m.x-world.camera,m.y,0.72,m.dir<0);const x=m.x-world.camera;const h=image&&image.naturalHeight?image.naturalHeight*0.72:48;rect(x-23,m.y-h-9,46,5,'#243b4d');rect(x-22,m.y-h-8,44*m.hp/m.max,3,'#dc4c55')}
+function drawMonster(m){if(!m.alive)return;const image=mobArt[mobs[m.type].id],x=m.x-world.camera;const drawn=drawSprite(image,x,m.y,0.82,m.dir<0);let h=drawn&&image.naturalHeight?image.naturalHeight*0.82:42;if(!drawn){
+ // 素材请求失败时绘制清晰的蜗牛占位形象，不能只留下悬空血条。
+ ctx.save();ctx.translate(x,m.y);if(m.dir<0)ctx.scale(-1,1);
+ ctx.fillStyle='#e7c9a0';ctx.beginPath();ctx.ellipse(0,-12,21,12,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=m.type==='blueSnail'?'#4c8bd2':'#c9a36d';ctx.beginPath();ctx.arc(-2,-25,14,Math.PI,Math.PI*2);ctx.lineTo(12,-15);ctx.quadraticCurveTo(-2,-8,-16,-16);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#754f35';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(12,-20,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#26384b';ctx.beginPath();ctx.arc(13,-20,1.7,0,Math.PI*2);ctx.fill();ctx.restore();
+ }
+ rect(x-24,m.y-h-9,48,6,'#243b4d');rect(x-23,m.y-h-8,46*clamp(m.hp/m.max,0,1),4,'#dc4c55')}
 function drawDrops(){for(const d of game.drops)drawSprite(items[d.item],d.x-world.camera,d.y+10,0.35)}
 function frame(){drawBackground();for(const m of game.monsters)drawMonster(m);drawDrops();drawPlayer();if(game.attackAnim>0){ctx.strokeStyle='#fff2a1';ctx.lineWidth=3;ctx.beginPath();ctx.arc(game.x-world.camera+game.face*30,game.y-48,22,-1.0,1.0);ctx.stroke()}}
 function processLevelUps(){while(game.exp>=game.nextExp&&game.level<120&&!game.modal){game.exp-=game.nextExp;game.level++;game.nextExp+=game.level<10?3:game.level<30?6:game.level<70?10:15;game.maxHp+=5;game.maxMp+=3;game.hp=game.maxHp;game.mp=game.maxMp;game.atk+=1;onLevelUp();if(game.modal)break}}
