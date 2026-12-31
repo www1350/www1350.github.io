@@ -79,7 +79,7 @@ function findFootholdAt(x,referenceY,maxDelta=Infinity,footHalf=10){
   const sampleX=clamp(x,platform.x1,platform.x2),y=platform.yAt(sampleX);
   if(!Number.isFinite(y))continue;
   const delta=y-referenceY;
-  if(delta< -4||delta>maxDelta)continue;
+  if(delta< -12||delta>maxDelta)continue;
   if(!best||delta<best.delta)best={platform,y,delta};
  }
  return best;
@@ -131,7 +131,7 @@ async function getMapSpawnPoints(mapId,map){
  const footholdValues=Array.isArray(rawFootholds)?rawFootholds:Object.entries(rawFootholds).map(([id,value])=>({id,...value}));
  const platforms=footholdValues.map(fh=>{
   const id=Number(readField(fh,'id','Id')??fh.key),x1=Number(readField(fh,'x1','X1')),x2=Number(readField(fh,'x2','X2')),y1=Number(readField(fh,'y1','Y1')),y2=Number(readField(fh,'y2','Y2'));
-  if(!Number.isFinite(x1+x2+y1+y2))return null;
+  if(!Number.isFinite(x1+x2+y1+y2)||Math.abs(x2-x1)<2)return null;
   const a=mapPoint(x1,y1,bounds),b=mapPoint(x2,y2,bounds);
   return {id,x1:Math.min(a.x,b.x),x2:Math.max(a.x,b.x),yAt(rawX){const raw=rawX*bounds.width/world.width+bounds.x;return mapPoint(raw,footholdY(fh,raw),bounds).y},raw:fh};
  }).filter(Boolean);
@@ -261,7 +261,7 @@ function skill(){
 function update(dt){
  if(game.modal||game.mapLoading)return;game.frame+=dt;game.attackCd=Math.max(0,game.attackCd-dt);game.attackAnim=Math.max(0,game.attackAnim-dt);game.skillCd=Math.max(0,game.skillCd-dt);game.invuln=Math.max(0,game.invuln-dt);game.messageTime=Math.max(0,game.messageTime-dt);
  const dir=(keys.right?1:0)-(keys.left?1:0);game.vx=dir*220;if(dir)game.face=dir;
- const previousX=game.x,previousY=game.y;
+ const previousY=game.y;
  game.x=clamp(game.x+game.vx*dt,25,Math.max(80,world.width-25));
  if(game.onGround){
   const sameLevel=findFootholdAt(game.x,game.y,8,12);
