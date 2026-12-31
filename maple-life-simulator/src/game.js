@@ -7,12 +7,20 @@ function loadArt(path){const image=new Image();image.decoding='async';image.oner
 const mobs={
  snail:{id:100100,name:'蜗牛',level:1,hp:45,exp:2,atk:2,item:4000019},
  blueSnail:{id:100101,name:'蓝蜗牛',level:2,hp:51,exp:4,atk:3,item:4000000},
- redSnail:{id:100102,name:'红蜗牛',level:4,hp:68,exp:8,atk:4,item:4000018},
- shroom:{id:100000,name:'蘑菇仔',level:3,hp:62,exp:6,atk:3,item:4000001},
- slime:{id:210100,name:'绿水灵',level:6,hp:115,exp:12,atk:5,item:4000016},
- stump:{id:130000,name:'木妖',level:4,hp:80,exp:8,atk:4,item:4000003},
- pig:{id:1210100,name:'野猪',level:7,hp:150,exp:15,atk:7,item:4000021}
-};
+ redSnail:{id:130101,name:'红蜗牛',level:4,hp:68,exp:8,atk:4,item:4000018},
+ shroom:{id:120100,name:'蘑菇仔',level:2,hp:20,exp:5,atk:3,item:4000001},
+ orangeMushroom:{id:1210102,name:'花蘑菇',level:8,hp:142,exp:15,atk:5,item:4000002},
+ slime:{id:210100,name:'绿水灵',level:6,hp:50,exp:10,atk:5,item:4000016},
+ stump:{id:130100,name:'木妖',level:5,hp:65,exp:10,atk:4,item:4000003},
+ greenMushroom:{id:1110100,name:'绿蘑菇',level:15,hp:250,exp:26,atk:8,item:4000004},
+ octopus:{id:1120100,name:'三眼章鱼',level:12,hp:200,exp:23,atk:7,item:4000005},
+ axeStump:{id:1130100,name:'斧木妖',level:17,hp:300,exp:32,atk:9,item:4000003},
+ darkAxeStump:{id:1130101,name:'黑斧木妖',level:23,hp:450,exp:43,atk:11,item:4000003},
+ lupin:{id:300000,name:'猴子',level:37,hp:1200,exp:75,atk:15,item:4000012},
+ pig:{id:1210100,name:'野猪',level:7,hp:75,exp:15,atk:7,item:4000017},
+ wildBoar:{id:2230102,name:'野猪',level:25,hp:550,exp:42,atk:14,item:4000017},
+ ironHog:{id:4230103,name:'铁甲猪',level:56,hp:8600,exp:197,atk:28,item:4000017}
+}
 const mobArt={},items={};
 Object.values(mobs).forEach(m=>{mobArt[m.id]=loadArt('mob/'+m.id+'/render/animated/stand');items[m.item]=loadArt('item/'+m.item+'/icon')});
 const gear={warrior:1302000,mage:1372000,bowman:1452000,thief:1472000},outfits='1040002,1060002,1072001,30000,20000';
@@ -27,11 +35,11 @@ const classInfo={
  thief:{label:'飞侠',town:'废弃都市',field:103010000,fieldName:'废弃都市施工现场',branch:['刺客','侠客'],third:['无影人','独行客'],fourth:['隐士','侠盗'],skill:['双飞斩','诅咒术','影分身','三飞闪'],weapon:1472000,range:250,mult:2.7,maps:[103010000,103010100,103020000,103030000]}
 };
 const mapStages=[
- {id:104010000,name:'明珠港郊外',mobs:['snail','blueSnail','redSnail','shroom'],level:1},
- {id:0,name:'职业训练场',mobs:['shroom','slime','stump'],level:10},
- {id:0,name:'进阶练级场',mobs:['stump','pig','redSnail'],level:30},
- {id:0,name:'高级练级场',mobs:['slime','stump','shroom'],level:70},
- {id:0,name:'精英练级场',mobs:['pig','stump','slime'],level:120}
+ {id:104010000,name:'明珠港郊外',mobs:['snail','blueSnail'],level:1},
+ {id:0,name:'职业训练场',mobs:['slime'],level:10},
+ {id:0,name:'进阶练级场',mobs:['pig','wildBoar'],level:30},
+ {id:0,name:'高级练级场',mobs:['slime','greenMushroom','orangeMushroom'],level:70},
+ {id:0,name:'精英练级场',mobs:['wildBoar','ironHog','darkAxeStump'],level:120}
 ];
 let game;
 function createMonsters(map){
