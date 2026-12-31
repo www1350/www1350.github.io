@@ -100,15 +100,19 @@ async function getMapSpawnPoints(mapId,map){
   const y=platform?platform.yAt(pos.x):pos.y;
   return {type,x:pos.x,y,platform};
  }).filter(Boolean);
+ if(!points.length&&platforms.length){
+  const candidates=platforms.filter(p=>p.x2-p.x1>70).sort((a,b)=>b.yAt((b.x1+b.x2)/2)-a.yAt((a.x1+a.x2)/2));
+  candidates.slice(0,6).forEach((platform,i)=>{const x=platform.x1+(platform.x2-platform.x1)*(0.25+(i%3)*0.25);points.push({type:(map.mobs||[])[i%(map.mobs.length||1)],x,y:platform.yAt(x),platform})});
+ }
  mapPhysics.spawnPoints=points;
  mapSpawnCache.set(mapId,points);return points;
 }
-function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,attackAnim:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
+function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,platformId:null,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,attackAnim:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
 function setMap(index){
  const map=mapStages[index]||mapStages[0];game.mapIndex=index;game.mapId=map.id;game.mapName=map.name;
  game.monsters=createMonsters(map);game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;world.camera=0;
  art.map=loadArt('map/'+map.id+'/render');ui('mapname').textContent=map.name;say('到达 '+map.name+'！');
- const token=++mapLoadToken;game.monsters=[];getMapSpawnPoints(map.id,map).then(points=>{if(token!==mapLoadToken)return;game.monsters=createMonsters(map,points);if(!points.length)say('地图出生点数据暂不可用，已停止使用错误的统一地面刷怪。')}).catch(()=>{if(token===mapLoadToken)game.monsters=[]});
+ const token=++mapLoadToken;game.monsters=[];mapPhysics={platforms:[],bounds:{x:0,y:0,width:1800,height:540},spawnPoints:[]};getMapSpawnPoints(map.id,map).then(points=>{if(token!==mapLoadToken)return;game.monsters=createMonsters(map,points);const start=mapPhysics.platforms.filter(p=>p.x1<=game.x+20&&p.x2>=game.x-20).sort((a,b)=>b.yAt(game.x)-a.yAt(game.x))[0]||mapPhysics.platforms.slice().sort((a,b)=>b.yAt((a.x1+a.x2)/2)-a.yAt((b.x1+b.x2)/2))[0];if(start){game.x=clamp(game.x,start.x1,start.x2);game.y=start.yAt(game.x);game.platformId=start.id;game.onGround=true}if(!game.monsters.length)say('这张地图没有匹配到可刷新的怪物。')}).catch(()=>{if(token===mapLoadToken){game.monsters=[];say('地图数据加载失败，请稍后重试。')}});
 }
 function persist(){try{localStorage.setItem(saveKey,JSON.stringify({level:game.level,exp:game.exp,nextExp:game.nextExp,hp:game.hp,maxHp:game.maxHp,mp:game.mp,maxMp:game.maxMp,atk:game.atk,def:game.def,gold:game.gold,kills:game.kills,classKey:game.classKey,branchIndex:game.branchIndex,jobName:game.jobName,skillName:game.skillName,mapIndex:game.mapIndex}))}catch(e){}}
 function restore(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){Object.assign(game,s);if(game.classKey){const c=classInfo[game.classKey];avatarItems=gear[game.classKey]+','+outfits;refreshAvatar(!!c.twoHanded,c.attackAction);game.skillRange=c.range;game.skillMult=c.mult+(game.branchIndex>=0?.4:0);const branch=game.branchIndex>=0?game.branchIndex:0,skills=c.branchSkills[branch];game.skillName=game.level>=120?skills[3]:game.level>=70?skills[2]:game.branchIndex>=0?skills[1]:skills[0];setMapForLevel(false);if(game.level>=30&&game.branchIndex===-1)showSecondJob()}else{setMap(0);if(game.level>=10)showFirstJob()}}}catch(e){}}
@@ -178,10 +182,14 @@ function skill(){
 function update(dt){
  if(game.modal)return;game.frame+=dt;game.attackCd=Math.max(0,game.attackCd-dt);game.attackAnim=Math.max(0,game.attackAnim-dt);game.skillCd=Math.max(0,game.skillCd-dt);game.invuln=Math.max(0,game.invuln-dt);game.messageTime=Math.max(0,game.messageTime-dt);
  const dir=(keys.right?1:0)-(keys.left?1:0);game.vx=dir*220;if(dir)game.face=dir;
- if((keys.jump||keys.up)&&game.onGround){game.vy=-430;game.onGround=false}game.vy+=1000*dt;game.y+=game.vy*dt;if(game.y>=GROUND){game.y=GROUND;game.vy=0;game.onGround=true}
- game.x=clamp(game.x+game.vx*dt,45,Math.max(80,world.width-55));
+ game.x=clamp(game.x+game.vx*dt,25,Math.max(80,world.width-25));
+ if(game.onGround){const support=mapPhysics.platforms.find(p=>game.x>=p.x1-1&&game.x<=p.x2+1&&Math.abs(p.yAt(game.x)-game.y)<5);if(support)game.platformId=support.id;else{game.onGround=false;game.platformId=null}}
+ if((keys.jump||keys.up)&&game.onGround){game.vy=-430;game.onGround=false;game.platformId=null}
+ const previousY=game.y;game.vy+=1000*dt;game.y+=game.vy*dt;
+ if(game.vy>=0){let landing=null;for(const p of mapPhysics.platforms){if(game.x<p.x1||game.x>p.x2)continue;const py=p.yAt(game.x);if(previousY<=py+2&&game.y>=py-2&&(!landing||py<landing.y))landing={platform:p,y:py}}if(landing){game.y=landing.y;game.vy=0;game.onGround=true;game.platformId=landing.platform.id}}
+ if(!mapPhysics.platforms.length&&game.y>=GROUND){game.y=GROUND;game.vy=0;game.onGround=true}
  if(pendingAttack){attack();pendingAttack=false}if(pendingSkill){skill();pendingSkill=false}if(game.modal){updateUI();return}
- for(const m of game.monsters){if(!m.alive){m.respawn-=dt;if(m.respawn<=0){m.alive=true;m.hp=m.max;m.x=m.homeX;m.y=GROUND;m.dir=m.homeX>world.width/2?-1:1;m.cd=0}continue}m.cd=Math.max(0,m.cd-dt);m.x+=m.dir*12*dt;if(m.x<=m.minX){m.x=m.minX;m.dir=1}else if(m.x>=m.maxX){m.x=m.maxX;m.dir=-1}if(Math.abs(game.x-m.x)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}
+ for(const m of game.monsters){if(!m.alive){m.respawn-=dt;if(m.respawn<=0){m.alive=true;m.hp=m.max;m.x=m.homeX;m.y=m.y;m.dir=m.homeX>world.width/2?-1:1;m.cd=0}continue}m.cd=Math.max(0,m.cd-dt);m.x+=m.dir*12*dt;if(m.x<=m.minX){m.x=m.minX;m.dir=1}else if(m.x>=m.maxX){m.x=m.maxX;m.dir=-1}if(m.platformId!==null){const p=mapPhysics.platforms.find(p=>p.id===m.platformId);if(p)m.y=p.yAt(m.x)}if(Math.abs(game.x-m.x)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}
  for(const d of game.drops){if(!d.got&&Math.abs(d.x-game.x)<35){d.got=true;game.gold+=3;say('拾取掉落物，金币 +3');persist()}}game.drops=game.drops.filter(d=>!d.got);
  world.camera=clamp(game.x-W*.43,0,Math.max(0,world.width-W));updateUI();
 }
