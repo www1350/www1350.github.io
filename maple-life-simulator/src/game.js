@@ -13,7 +13,6 @@ const art={
  },
  snail:loadArt('mob/100100/render/animated/stand'),
  blueSnail:loadArt('mob/100101/render/animated/stand'),
- slime:loadArt('mob/210100/render/animated/stand')
 };
 let game;let mapApplied=false;
 function applyMapDimensions(){
@@ -25,7 +24,7 @@ function applyMapDimensions(){
 }
 art.map.onload=applyMapDimensions;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function fresh(){const s=world.width/1800;return {x:145*s,y:444,vx:0,vy:0,onGround:false,face:1,hp:50,maxHp:50,atk:6,def:1,level:1,exp:0,nextExp:30,gold:0,kills:0,attackCd:0,skillCd:0,invuln:0,frame:0,monsters:[{type:'slime',x:460*s,y:444,hp:16,max:16,dir:-1,cd:0,alive:true},{type:'blueSnail',x:760*s,y:444,hp:22,max:22,dir:1,cd:0,alive:true},{type:'slime',x:1130*s,y:444,hp:16,max:16,dir:-1,cd:0,alive:true},{type:'blueSnail',x:1450*s,y:444,hp:22,max:22,dir:1,cd:0,alive:true}],drops:[],message:'靠近怪物，按攻击键开始练习！',messageTime:0,respawn:0};}
+function fresh(){const s=world.width/1800;return {x:145*s,y:444,vx:0,vy:0,onGround:false,face:1,hp:50,maxHp:50,atk:6,def:1,level:1,exp:0,nextExp:30,gold:0,kills:0,attackCd:0,skillCd:0,invuln:0,frame:0,monsters:[{type:'snail',x:460*s,y:444,hp:8,max:8,dir:-1,cd:0,alive:true},{type:'blueSnail',x:760*s,y:444,hp:15,max:15,dir:1,cd:0,alive:true},{type:'snail',x:1130*s,y:444,hp:8,max:8,dir:-1,cd:0,alive:true},{type:'blueSnail',x:1450*s,y:444,hp:15,max:15,dir:1,cd:0,alive:true}],drops:[],message:'靠近怪物，按攻击键开始练习！',messageTime:0,respawn:0};}
 function persist(){try{localStorage.setItem(saveKey,JSON.stringify({level:game.level,exp:game.exp,nextExp:game.nextExp,hp:game.hp,maxHp:game.maxHp,atk:game.atk,def:game.def,gold:game.gold,kills:game.kills}))}catch(e){}}
 function restore(){try{let s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s)Object.assign(game,s)}catch(e){}}
 function say(t){game.message=t;game.messageTime=2.6;ui('message').textContent=t}
@@ -57,18 +56,17 @@ function drawPlayer(){
  const image=moving||attacking?frame:art.player.stand;
  if(!drawSprite(image,x,y,72,92,game.face<0))drawSprite(art.player.stand,x,y,72,92,game.face<0);
 }
-function drawSlime(m){drawSprite(art.slime,m.x-world.camera,m.y,62,52,m.dir<0)}
 function drawSnail(m){drawSprite(m.type==='blueSnail'?art.blueSnail:art.snail,m.x-world.camera,m.y,58,56,m.dir<0)}
 function drawMonster(m){
  if(!m.alive)return;
- if(m.type==='slime')drawSlime(m);else drawSnail(m);
+ drawSnail(m);
  const x=m.x-world.camera;
  rect(x-22,m.y-58,44,5,'#263f48');rect(x-21,m.y-57,42*m.hp/m.max,3,'#d84d50')
 }
 function drawDrops(){for(let d of game.drops){let x=d.x-world.camera;rect(x-7,d.y-8,14,12,'#d6a83f');rect(x-4,d.y-12,8,5,'#fff0a4');rect(x-3,d.y-5,6,6,'#f3d66e')}}
 function frame(){scenery();for(let m of game.monsters)drawMonster(m);drawDrops();drawPlayer();if(game.attackCd>.34){let x=game.x-world.camera+game.face*36;ctx.strokeStyle='#fff4a8';ctx.lineWidth=7;ctx.beginPath();ctx.arc(x,game.y-53,29,-1.1,1.1);ctx.stroke();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke()}}
-function hit(){if(game.attackCd>0)return;game.attackCd=.48;let candidates=game.monsters.filter(m=>m.alive&&Math.abs(m.x-game.x)<78&&Math.abs(m.y-game.y)<55);let m=candidates.sort((a,b)=>Math.abs(a.x-game.x)-Math.abs(b.x-game.x))[0];if(!m){say('挥空了！再靠近一点。');return}let dmg=game.atk+Math.floor(Math.random()*4);m.hp-=dmg;say('命中！造成 '+dmg+' 点伤害');if(m.hp<=0){m.alive=false;game.kills++;game.exp+=m.type==='slime'?10:4;game.gold+=m.type==='slime'?5:2;game.drops.push({x:m.x,y:m.y-5});say((m.type==='slime'?'绿水灵':'蜗牛')+' 被击败！获得经验和金币。');while(game.exp>=game.nextExp){game.exp-=game.nextExp;game.level++;game.nextExp=Math.floor(game.nextExp*1.35);game.atk+=1;game.maxHp+=5;game.hp=game.maxHp;say('升级了！现在是 Lv.'+game.level+'，攻击 +1，HP 全恢复！')}persist()}}
-function useSkill(){if(game.skillCd>0)return;game.skillCd=4;let hitCount=0;for(const m of game.monsters){if(m.alive&&Math.abs(m.x-game.x)<150&&Math.abs(m.y-game.y)<65){m.hp-=game.atk*2;hitCount++;if(m.hp<=0){m.alive=false;game.kills++;game.exp+=m.type==='slime'?10:14;game.gold+=m.type==='slime'?5:8;game.drops.push({x:m.x,y:m.y-5})}}}say(hitCount?'技能命中 '+hitCount+' 只怪物！':'技能释放了，但没有命中怪物。');while(game.exp>=game.nextExp){game.exp-=game.nextExp;game.level++;game.nextExp=Math.floor(game.nextExp*1.35);game.atk++;game.maxHp+=5;game.hp=game.maxHp;say('升级了！现在是 Lv.'+game.level+'！')}persist()}
+function hit(){if(game.attackCd>0)return;game.attackCd=.48;let candidates=game.monsters.filter(m=>m.alive&&Math.abs(m.x-game.x)<78&&Math.abs(m.y-game.y)<55);let m=candidates.sort((a,b)=>Math.abs(a.x-game.x)-Math.abs(b.x-game.x))[0];if(!m){say('挥空了！再靠近一点。');return}let dmg=game.atk+Math.floor(Math.random()*4);m.hp-=dmg;say('命中！造成 '+dmg+' 点伤害');if(m.hp<=0){m.alive=false;game.kills++;game.exp+=m.type==='blueSnail'?4:3;game.gold+=m.type==='blueSnail'?3:2;game.drops.push({x:m.x,y:m.y-5});say((m.type==='blueSnail'?'蓝蜗牛':'蜗牛')+' 被击败！获得经验和金币。');while(game.exp>=game.nextExp){game.exp-=game.nextExp;game.level++;game.nextExp=Math.floor(game.nextExp*1.35);game.atk+=1;game.maxHp+=5;game.hp=game.maxHp;say('升级了！现在是 Lv.'+game.level+'，攻击 +1，HP 全恢复！')}persist()}}
+function useSkill(){if(game.skillCd>0)return;game.skillCd=4;let hitCount=0;for(const m of game.monsters){if(m.alive&&Math.abs(m.x-game.x)<150&&Math.abs(m.y-game.y)<65){m.hp-=game.atk*2;hitCount++;if(m.hp<=0){m.alive=false;game.kills++;game.exp+=m.type==='blueSnail'?4:3;game.gold+=m.type==='blueSnail'?3:2;game.drops.push({x:m.x,y:m.y-5})}}}say(hitCount?'技能命中 '+hitCount+' 只怪物！':'技能释放了，但没有命中怪物。');while(game.exp>=game.nextExp){game.exp-=game.nextExp;game.level++;game.nextExp=Math.floor(game.nextExp*1.35);game.atk++;game.maxHp+=5;game.hp=game.maxHp;say('升级了！现在是 Lv.'+game.level+'！')}persist()}
 function update(dt){game.frame+=dt;game.attackCd=Math.max(0,game.attackCd-dt);game.skillCd=Math.max(0,game.skillCd-dt);game.invuln=Math.max(0,game.invuln-dt);game.messageTime=Math.max(0,game.messageTime-dt);
 let dir=(keys.right?1:0)-(keys.left?1:0);game.vx=dir*210;if(dir)game.face=dir;if((keys.jump||keys.up)&&game.onGround){game.vy=-440;game.onGround=false}keys.jump=false;keys.up=false;
 game.x=clamp(game.x+game.vx*dt,30,world.width-35);game.vy+=1050*dt;game.y+=game.vy*dt;if(game.y>=444){game.y=444;game.vy=0;game.onGround=true}
