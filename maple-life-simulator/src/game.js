@@ -222,7 +222,14 @@ function setMap(index){
  // 明珠港首张地图固定使用本地物理场景，确保首次进入就有可见怪物，不受第三方 API 超时、跨域或图片裁切影响。
  if(index===0){
   mapPhysics=buildTrainingPlatforms();world.height=H;world.mapHeight=H;art.mapLayers=[];
-  game.monsters=createMonsters(map,[]);game.x=145;game.y=GROUND;game.vx=0;game.vy=0;game.onGround=true;game.platformId=0;game.mapLoading=false;
+  const ground=mapPhysics.platforms.find(p=>p.id===0);
+  game.monsters=createMonsters(map,[
+   {type:'snail',x:330,y:GROUND,platform:ground,minX:280,maxX:520},
+   {type:'blueSnail',x:480,y:GROUND,platform:ground,minX:360,maxX:620},
+   {type:'snail',x:760,y:GROUND,platform:ground,minX:650,maxX:900},
+   {type:'blueSnail',x:1040,y:GROUND,platform:ground,minX:930,maxX:1190},
+   {type:'snail',x:1370,y:GROUND,platform:ground,minX:1280,maxX:1540}
+  ]);game.x=145;game.y=GROUND;game.vx=0;game.vy=0;game.onGround=true;game.platformId=0;game.mapLoading=false;
   updateUI();return;
  }
  getMapSpawnPoints(map.id,map).then(points=>{
@@ -278,20 +285,38 @@ function drawBackground(){
  }else{ctx.fillStyle='#416d87';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('地图背景加载失败，正在使用练级场',W/2,H/2)}
 }
 function drawSprite(image,x,feetY,scale=0.72,flip=false){if(!image||!image.complete||!image.naturalWidth)return false;const w=image.naturalWidth*scale,h=image.naturalHeight*scale;ctx.save();if(flip){ctx.translate(x,0);ctx.scale(-1,1);ctx.drawImage(image,-w/2,feetY-h,w,h)}else ctx.drawImage(image,x-w/2,feetY-h,w,h);ctx.restore();return true}
-function drawPlayer(){const ready=image=>!!(image&&image.complete&&image.naturalWidth>0);const moving=Math.abs(game.vx)>5;let image;if(game.skillAnim>0){const progress=1-game.skillAnim/.42,index=Math.min(art.skill.length-1,Math.floor(progress*art.skill.length));image=art.skill[index];if(!ready(image))image=art.skill.find(ready)}else if(game.attackAnim>0){const progress=1-game.attackAnim/.42;const index=Math.min(art.attack.length-1,Math.floor(progress*art.attack.length));image=art.attack[index];if(!ready(image))image=art.attack.find(ready)}else image=moving?art.walk[Math.floor(game.frame*10)%art.walk.length]:art.stand;if(!ready(image))image=ready(art.stand)?art.stand:(art.walk.find(ready)||null);if(!drawSprite(image,game.x-world.camera,game.y-world.cameraY,0.72,game.face>0)){const x=game.x-world.camera,screenY=game.y-world.cameraY;ctx.fillStyle='#315cba';ctx.fillRect(x-10,screenY-38,20,28);ctx.fillStyle='#f1c6a0';ctx.beginPath();ctx.arc(x,screenY-46,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('初心者',x,screenY-60)}}
+function drawLocalHero(){
+ const x=Math.round(game.x-world.camera),feet=Math.round(game.y-world.cameraY),step=Math.abs(game.vx)>5?Math.floor(game.frame*9)%2:0;
+ ctx.save();ctx.translate(x,feet);if(game.face<0)ctx.scale(-1,1);
+ // 16-bit style beginner: deliberately local, so a failed remote sprite can never hide the player.
+ ctx.fillStyle='#26364a';ctx.fillRect(-10,-5,8,5);ctx.fillRect(3-step,-5,8,5);
+ ctx.fillStyle='#4268a8';ctx.fillRect(-11,-23,22,18);ctx.fillRect(-14,-20,4,12);ctx.fillRect(10,-20,4,12);
+ ctx.fillStyle='#f0c39b';ctx.fillRect(-9,-42,18,18);ctx.fillRect(-12,-37,3,9);ctx.fillRect(9,-37,3,9);
+ ctx.fillStyle='#68432d';ctx.fillRect(-11,-45,22,7);ctx.fillRect(-13,-41,5,8);ctx.fillRect(7,-41,6,7);ctx.fillRect(4,-35,4,3);
+ ctx.fillStyle='#26364a';ctx.fillRect(3,-35,3,3);ctx.fillStyle='#fff';ctx.fillRect(4,-36,2,2);
+ ctx.fillStyle='#f5d36f';ctx.fillRect(-3,-23,6,5);ctx.fillStyle='#7b4d30';ctx.fillRect(-5,-2,10,2);
+ ctx.restore();
+}
+function drawPlayer(){
+ if(game.mapIndex===0){drawLocalHero();return}
+ const ready=image=>!!(image&&image.complete&&image.naturalWidth>0);const moving=Math.abs(game.vx)>5;let image;
+ if(game.skillAnim>0){const progress=1-game.skillAnim/.42,index=Math.min(art.skill.length-1,Math.floor(progress*art.skill.length));image=art.skill[index];if(!ready(image))image=art.skill.find(ready)}
+ else if(game.attackAnim>0){const progress=1-game.attackAnim/.42,index=Math.min(art.attack.length-1,Math.floor(progress*art.attack.length));image=art.attack[index];if(!ready(image))image=art.attack.find(ready)}
+ else image=moving?art.walk[Math.floor(game.frame*10)%art.walk.length]:art.stand;
+ if(!ready(image))image=ready(art.stand)?art.stand:(art.walk.find(ready)||null);
+ if(!drawSprite(image,game.x-world.camera,game.y-world.cameraY,0.72,game.face>0))drawLocalHero();
+}
 function drawMonster(m){
  if(!m.alive)return;
  const definition=mobs[m.type];if(!definition)return;const image=mobArt[definition.id],x=m.x-world.camera,screenY=m.y-world.cameraY;
- const drawn=drawSprite(image,x,screenY,0.72,m.dir<0);
- const h=drawn&&image.naturalHeight?image.naturalHeight*0.72:48;
- // 怪物图片请求失败时也必须有可见占位，避免“有怪物数据但画面完全空白”。
- if(!drawn){
-  ctx.save();ctx.translate(x,screenY);
-  if(m.dir<0)ctx.scale(-1,1);
-  ctx.fillStyle='#65b85a';ctx.strokeStyle='#285b36';ctx.lineWidth=3;
-  ctx.beginPath();ctx.ellipse(0,-17,23,16,0,Math.PI,Math.PI*2);ctx.lineTo(23,-8);ctx.quadraticCurveTo(0,5,-23,-8);ctx.closePath();ctx.fill();ctx.stroke();
-  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-8,-18,4,0,Math.PI*2);ctx.arc(8,-18,4,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#263d5b';ctx.beginPath();ctx.arc(-8,-18,2,0,Math.PI*2);ctx.arc(8,-18,2,0,Math.PI*2);ctx.fill();ctx.restore();
+ let h=42;
+ if(game.mapIndex===0){
+  // Local pixel slime, consistent in size and baseline with the collision floor.
+  ctx.save();ctx.translate(Math.round(x),Math.round(screenY));if(m.dir<0)ctx.scale(-1,1);
+  ctx.fillStyle='#397d53';ctx.fillRect(-21,-20,42,17);ctx.fillRect(-16,-25,32,7);ctx.fillStyle='#70c85e';ctx.fillRect(-18,-20,36,13);ctx.fillRect(-12,-26,24,6);ctx.fillStyle='#fff';ctx.fillRect(-10,-18,6,7);ctx.fillRect(5,-18,6,7);ctx.fillStyle='#263d5b';ctx.fillRect(-8,-16,3,4);ctx.fillRect(7,-16,3,4);ctx.fillStyle='#a4e77d';ctx.fillRect(-13,-23,7,2);ctx.restore();
+ }else{
+  const drawn=drawSprite(image,x,screenY,0.72,m.dir<0);h=drawn&&image.naturalHeight?image.naturalHeight*0.72:42;
+  if(!drawn){ctx.save();ctx.translate(x,screenY);if(m.dir<0)ctx.scale(-1,1);ctx.fillStyle='#65b85a';ctx.strokeStyle='#285b36';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(0,-17,23,16,0,Math.PI,Math.PI*2);ctx.lineTo(23,-8);ctx.quadraticCurveTo(0,5,-23,-8);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-8,-18,4,0,Math.PI*2);ctx.arc(8,-18,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#263d5b';ctx.beginPath();ctx.arc(-8,-18,2,0,Math.PI*2);ctx.arc(8,-18,2,0,Math.PI*2);ctx.fill();ctx.restore()}
  }
  rect(x-24,screenY-h-9,48,6,'#243b4d');rect(x-23,screenY-h-8,46*clamp(m.hp/m.max,0,1),4,'#dc4c55');
 }
@@ -344,11 +369,15 @@ function attack(){
  if(target.hp<=0){target.alive=false;target.respawn=3;game.kills++;game.gold+=mobs[target.type].level+2;game.drops.push({x:target.x,y:target.y-5,item:mobs[target.type].item});awardExp(target.exp)}
 }
 function skill(){
- if(game.skillCd>0||game.mp<5){say('MP 不足或技能尚未冷却。');return}
+ if(!game.classKey){say('先达到 10 级并完成第一次转职，才能使用职业技能。');return}
+ if(game.skillCd>0){say('技能冷却中，请稍等。');return}
+ if(game.mp<5){say('MP 不足，无法施放技能。');return}
  game.skillCd=3;game.mp-=5;game.skillAnim=.42;
  const isDoubleThrow=game.classKey==='thief'&&game.skillName==='双飞斩';
  let count=0;
- const candidates=game.monsters.filter(m=>m.alive&&Math.abs(m.x-game.x)<=game.skillRange&&Math.abs(m.y-game.y)<=70&&((m.x-game.x)*game.face>=-30)).sort((a,b)=>Math.abs(a.x-game.x)-Math.abs(b.x-game.x));
+ // 双飞斩是远程投掷：自动锁定最近目标，不要求玩家先精确对准怪物。
+ const effectiveRange=isDoubleThrow?520:game.skillRange;
+ const candidates=game.monsters.filter(m=>m.alive&&Math.abs(m.x-game.x)<=effectiveRange&&Math.abs(m.y-game.y)<=110).sort((a,b)=>Math.abs(a.x-game.x)-Math.abs(b.x-game.x));
  const hitList=isDoubleThrow?candidates.slice(0,1):candidates;
  for(const m of hitList){
   const damage=Math.round(game.atk*game.skillMult);
@@ -359,7 +388,7 @@ function skill(){
   }
   if(m.hp<=0){m.alive=false;m.respawn=3;game.kills++;game.gold+=mobs[m.type].level+2;game.drops.push({x:m.x,y:m.y-5,item:mobs[m.type].item});awardExp(m.exp)}if(game.modal)break;
  }
- say(count?(isDoubleThrow?'双飞斩！双镖命中 '+count+' 只怪物。':game.skillName+'！命中 '+count+' 只怪物。'):(isDoubleThrow?'双飞斩！附近没有可攻击的目标。':game.skillName+'！但没有命中怪物。'));persist();
+ say(count?(isDoubleThrow?'双飞斩！双镖命中 '+count+' 只怪物。':game.skillName+'！命中 '+count+' 只怪物。'):(isDoubleThrow?'双飞斩已施放：附近没有目标，请靠近怪物。':game.skillName+'！但没有命中怪物。'));persist();
 }
 function update(dt){
  if(game.modal||game.mapLoading)return;game.frame+=dt;game.attackCd=Math.max(0,game.attackCd-dt);game.attackAnim=Math.max(0,game.attackAnim-dt);game.skillAnim=Math.max(0,game.skillAnim-dt);game.skillCd=Math.max(0,game.skillCd-dt);game.invuln=Math.max(0,game.invuln-dt);game.messageTime=Math.max(0,game.messageTime-dt);
