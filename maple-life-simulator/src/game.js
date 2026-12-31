@@ -86,7 +86,7 @@ function createMonsters(map,spawnPoints=null){
 }
 const mapSpawnCache=new Map();let mapLoadToken=0;
 async function getMapSpawnPoints(mapId,map){
- if(mapSpawnCache.has(mapId)){const cached=mapSpawnCache.get(mapId);mapPhysics={platforms:cached.platforms,bounds:cached.bounds,spawnPoints:cached.points};return cached.points;}
+ if(mapSpawnCache.has(mapId)){const cached=mapSpawnCache.get(mapId);mapPhysics={platforms:cached.platforms,bounds:cached.bounds,spawnPoints:cached.points,spawnPoint:cached.spawnPoint||null};return cached.points;}
  let data=null;
  for(const version of ['CMS/148','GMS/83']){try{const response=await fetch('https://maplestory.io/api/'+version+'/map/'+mapId,{mode:'cors'});if(response.ok){data=await response.json();break}}catch(e){}}
  if(!data)return [];
@@ -104,6 +104,12 @@ async function getMapSpawnPoints(mapId,map){
  mapPhysics={platforms,bounds,spawnPoints:[]};
  const rawMobs=readField(mapData,'mobs','Mobs')||[];
  const mobList=Array.isArray(rawMobs)?rawMobs:Object.values(rawMobs);
+ const rawPortals=readField(mapData,'portals','Portals')||[];
+ const portalList=Array.isArray(rawPortals)?rawPortals:Object.values(rawPortals);
+ const startPortal=portalList.find(p=>String(readField(p,'portalName','PortalName','pn')||'').toLowerCase()==='sp')||portalList[0]||null;
+ const portalX=startPortal?Number(readField(startPortal,'x','X')):NaN;
+ const portalY=startPortal?Number(readField(startPortal,'y','Y')):NaN;
+ const spawnPoint=Number.isFinite(portalX+portalY)?mapPoint(portalX,portalY,bounds):null;
  const byId=new Map(Object.entries(mobs).map(([key,value])=>[Number(value.id),key]));
  const configured=new Set((map.mobs||[]).map(key=>mobs[key]?.id).filter(Boolean));
  const points=mobList.map(item=>{
@@ -119,12 +125,9 @@ async function getMapSpawnPoints(mapId,map){
   const walkA=Number.isFinite(rx0)?mapPoint(rx0,rawY,bounds).x:pos.x-90,walkB=Number.isFinite(rx1)?mapPoint(rx1,rawY,bounds).x:pos.x+90;
   return {type,x:pos.x,y,platform,minX:Math.min(walkA,walkB),maxX:Math.max(walkA,walkB),flip:!!readField(item,'flip','Flip')};
  }).filter(Boolean);
- if(!points.length&&platforms.length){
-  const candidates=platforms.filter(p=>p.x2-p.x1>70).sort((a,b)=>b.yAt((b.x1+b.x2)/2)-a.yAt((a.x1+a.x2)/2));
-  candidates.slice(0,6).forEach((platform,i)=>{const x=platform.x1+(platform.x2-platform.x1)*(0.25+(i%3)*0.25);points.push({type:(map.mobs||[])[i%(map.mobs.length||1)],x,y:platform.yAt(x),platform})});
- }
  mapPhysics.spawnPoints=points;
- mapSpawnCache.set(mapId,{points,platforms,bounds});return points;
+ mapPhysics.spawnPoint=spawnPoint;
+ mapSpawnCache.set(mapId,{points,platforms,bounds,spawnPoint});return points;
 }
 function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,platformId:null,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,attackAnim:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
 function setMap(index){
@@ -132,7 +135,7 @@ function setMap(index){
  game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;game.onGround=true;game.platformId=null;world.camera=0;
  art.map=loadArt('map/'+map.id+'/render');ui('mapname').textContent=map.name;say('到达 '+map.name+'！');
  const token=++mapLoadToken;mapPhysics={platforms:[],bounds:{x:0,y:0,width:world.width,height:H},spawnPoints:[]};game.monsters=[];
- getMapSpawnPoints(map.id,map).then(points=>{if(token!==mapLoadToken)return;game.monsters=createMonsters(map,points);const support=mapPhysics.platforms.filter(p=>game.x>=p.x1&&game.x<=p.x2).sort((a,b)=>a.yAt(game.x)-b.yAt(game.x))[0];if(support){game.y=support.yAt(game.x);game.onGround=true;game.platformId=support.id}else{game.onGround=false;game.platformId=null}});
+ getMapSpawnPoints(map.id,map).then(points=>{if(token!==mapLoadToken)return;game.monsters=createMonsters(map,points);const spawn=mapPhysics.spawnPoint;const spawnX=spawn?clamp(spawn.x,24,world.width-24):Math.min(world.width-80,Math.max(80,145));const supports=mapPhysics.platforms.filter(p=>spawnX>=p.x1&&spawnX<=p.x2);const support=supports.sort((a,b)=>Math.abs(a.yAt(spawnX)-(spawn?spawn.y:1e9))-Math.abs(b.yAt(spawnX)-(spawn?spawn.y:1e9)))[0]||mapPhysics.platforms.filter(p=>p.x2-p.x1>60).sort((a,b)=>b.yAt((b.x1+b.x2)/2)-a.yAt((a.x1+a.x2)/2))[0];game.x=spawnX;if(support){game.y=support.yAt(game.x);game.onGround=true;game.platformId=support.id}else{game.y=GROUND;game.onGround=true;game.platformId=null}}).catch(()=>{if(token!==mapLoadToken)return;game.monsters=[];game.x=145;game.y=GROUND;game.onGround=true;game.platformId=null});
 }
 function persist(){try{localStorage.setItem(saveKey,JSON.stringify({level:game.level,exp:game.exp,nextExp:game.nextExp,hp:game.hp,maxHp:game.maxHp,mp:game.mp,maxMp:game.maxMp,atk:game.atk,def:game.def,gold:game.gold,kills:game.kills,classKey:game.classKey,branchIndex:game.branchIndex,jobName:game.jobName,skillName:game.skillName,mapIndex:game.mapIndex}))}catch(e){}}
 function restore(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){Object.assign(game,s);if(game.classKey){const c=classInfo[game.classKey];avatarItems=gear[game.classKey]+','+outfits;refreshAvatar(!!c.twoHanded,c.attackAction);game.skillRange=c.range;game.skillMult=c.mult+(game.branchIndex>=0?.4:0);const branch=game.branchIndex>=0?game.branchIndex:0,skills=c.branchSkills[branch];game.skillName=game.level>=120?skills[3]:game.level>=70?skills[2]:game.branchIndex>=0?skills[1]:skills[0];setMapForLevel(false);if(game.level>=30&&game.branchIndex===-1)showSecondJob()}else{setMap(0);if(game.level>=10)showFirstJob()}}}catch(e){}}
