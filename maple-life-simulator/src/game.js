@@ -27,6 +27,35 @@ const mobs={
  ironHog:{id:4230103,name:'铁甲猪',level:42,hp:2200,exp:99,atk:20,item:4000017},
  fireBoar:{id:3210100,name:'火野猪',level:32,hp:1000,exp:60,atk:18,item:4000024},
  witch:{id:5300100,name:'巫婆',level:55,hp:4000,exp:175,atk:28,item:4000041}
+};()=>{'use strict';
+const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+const W=960,H=540,GROUND=444,world={width:1800,camera:0};
+const keys={left:false,right:false,up:false,down:false,jump:false};const ui=id=>document.getElementById(id),saveKey='maple-field-save-v2';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function loadArt(path){const image=new Image();image.decoding='async';image.onerror=()=>{if(!image.dataset.fallback){image.dataset.fallback='1';image.src='https://maplestory.io/api/GMS/83/'+path}};image.src='https://maplestory.io/api/CMS/148/'+path;return image}
+const mobs={
+ snail:{id:100100,name:'蜗牛',level:1,hp:8,exp:3,atk:2,item:4000019},
+ blueSnail:{id:100101,name:'蓝蜗牛',level:2,hp:15,exp:4,atk:3,item:4000000},
+ redSnail:{id:130101,name:'红蜗牛',level:4,hp:40,exp:8,atk:4,item:4000018},
+ shroom:{id:120100,name:'蘑菇仔',level:2,hp:20,exp:5,atk:3,item:4000001},
+ orangeMushroom:{id:1210102,name:'花蘑菇',level:8,hp:80,exp:15,atk:5,item:4000002},
+ blueMushroom:{id:2220100,name:'蓝蘑菇',level:20,hp:350,exp:32,atk:12,item:4000006},
+ slime:{id:210100,name:'绿水灵',level:6,hp:50,exp:10,atk:5,item:4000016},
+ stump:{id:130100,name:'木妖',level:4,hp:40,exp:8,atk:4,item:4000003},
+ darkStump:{id:1110101,name:'黑木妖',level:10,hp:250,exp:18,atk:6,item:4000003},
+ ribbonPig:{id:1210101,name:'漂漂猪',level:10,hp:172,exp:19,atk:8,item:4000021},
+ greenMushroom:{id:1110100,name:'绿蘑菇',level:15,hp:250,exp:26,atk:8,item:4000004},
+ octopus:{id:1120100,name:'三眼章鱼',level:12,hp:200,exp:23,atk:7,item:4000005},
+ axeStump:{id:1130100,name:'斧木妖',level:17,hp:300,exp:30,atk:9,item:4000003},
+ darkAxeStump:{id:2130100,name:'黑斧木妖',level:22,hp:550,exp:38,atk:11,item:4000003},
+ thornMushroom:{id:2110200,name:'刺蘑菇',level:22,hp:300,exp:35,atk:12,item:4000015},
+ lupin:{id:3210800,name:'猴子',level:37,hp:1500,exp:77,atk:15,item:4003004},
+ noSoulMonkey:{id:4230101,name:'无魂猴',level:40,hp:1800,exp:90,atk:18,item:4000031},
+ pig:{id:1210100,name:'猪猪',level:7,hp:75,exp:15,atk:7,item:4000017},
+ wildBoar:{id:2230102,name:'野猪',level:25,hp:550,exp:42,atk:14,item:4000017},
+ ironHog:{id:4230103,name:'铁甲猪',level:42,hp:2200,exp:99,atk:20,item:4000017},
+ fireBoar:{id:3210100,name:'火野猪',level:32,hp:1000,exp:60,atk:18,item:4000024},
+ witch:{id:5300100,name:'巫婆',level:55,hp:4000,exp:175,atk:28,item:4000041}
 }()=>{'use strict';
 const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
 const W=960,H=540,GROUND=444,world={width:1800,camera:0};
