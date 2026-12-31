@@ -61,7 +61,7 @@ function updateUI(){
 }
 function drawBackground(){
  ctx.fillStyle='#8fd3e8';ctx.fillRect(0,0,W,H);
- if(art.map.complete&&art.map.naturalWidth)ctx.drawImage(art.map,-world.camera,0,world.width,H);
+ if(art.map.complete&&art.map.naturalWidth){const scale=Math.max(world.width/art.map.naturalWidth,H/art.map.naturalHeight),dw=art.map.naturalWidth*scale,dh=art.map.naturalHeight*scale;ctx.drawImage(art.map,-world.camera,H-dh,dw,dh)}
  else{ctx.fillStyle='#416d87';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('正在载入 '+game.mapName+' …',W/2,H/2)}
 }
 function drawSprite(image,x,y,w,h,flip=false){if(!image||!image.complete||!image.naturalWidth)return false;ctx.save();if(flip){ctx.translate(x,y);ctx.scale(-1,1);ctx.drawImage(image,-w/2,-h,w,h)}else ctx.drawImage(image,x-w/2,y-h,w,h);ctx.restore();return true}
@@ -85,7 +85,7 @@ function showSecondJob(){const c=classInfo[game.classKey];openModal('第二次�
 function chooseBranch(index){const c=classInfo[game.classKey];game.branchIndex=index;game.jobName=c.branch[index];game.skillName=c.skill[1];game.atk+=4;game.skillMult=c.mult+.4;closeModal();setMapForLevel(true);say('二转完成：'+game.jobName+'！解锁 '+game.skillName);persist()}
 function setMapForLevel(showMessage){
  let idx=0;if(game.level>=120)idx=4;else if(game.level>=70)idx=3;else if(game.level>=30)idx=2;else if(game.level>=10)idx=1;
- if(game.classKey){const c=classInfo[game.classKey];for(let i=1;i<5;i++){mapStages[i].id=c.maps[i-1];mapStages[i].name=(i===1?c.town+'附近：':i===2?'二转训练场：':i===3?'三转训练场：':'四转训练场：')+(i===1?c.fieldName:mapStages[i].name)}}
+ if(game.classKey){const c=classInfo[game.classKey],names=[c.town+'附近：'+c.fieldName,c.town+'二转练级场',c.town+'三转练级场',c.town+'四转练级场'];for(let i=1;i<5;i++){mapStages[i].id=c.maps[i-1];mapStages[i].name=names[i-1]}}
  setMap(idx);if(!showMessage)game.messageTime=0;
 }
 function attack(){
@@ -98,7 +98,7 @@ function attack(){
 function skill(){
  if(game.skillCd>0||game.mp<5){say('MP 不足或技能尚未冷却。');return}game.skillCd=3;game.mp-=5;let count=0;
  for(const m of game.monsters){if(!m.alive||Math.abs(m.x-game.x)>game.skillRange||Math.abs(m.y-game.y)>70||((m.x-game.x)*game.face<-30))continue;
-  m.hp-=Math.round(game.atk*game.skillMult);count++;if(m.hp<=0){m.alive=false;game.kills++;game.gold+=mobs[m.type].level+2;game.drops.push({x:m.x,y:m.y-5,item:mobs[m.type].item});awardExp(mobs[m.type].exp)}
+  m.hp-=Math.round(game.atk*game.skillMult);count++;if(m.hp<=0){m.alive=false;game.kills++;game.gold+=mobs[m.type].level+2;game.drops.push({x:m.x,y:m.y-5,item:mobs[m.type].item});awardExp(mobs[m.type].exp)}if(game.modal)break;
  }
  say(count?game.skillName+'！命中 '+count+' 只怪物。':game.skillName+'！但没有命中怪物。');persist();
 }
@@ -107,7 +107,7 @@ function update(dt){
  const dir=(keys.right?1:0)-(keys.left?1:0);game.vx=dir*220;if(dir)game.face=dir;
  if(keys.jump&&game.onGround){game.vy=-430;game.onGround=false}game.vy+=1000*dt;game.y+=game.vy*dt;if(game.y>=GROUND){game.y=GROUND;game.vy=0;game.onGround=true}
  game.x=clamp(game.x+game.vx*dt,45,Math.max(80,world.width-55));
- if(pendingAttack){attack();pendingAttack=false}if(pendingSkill){skill();pendingSkill=false}
+ if(pendingAttack){attack();pendingAttack=false}if(pendingSkill){skill();pendingSkill=false}if(game.modal){updateUI();return}
  for(const m of game.monsters){if(!m.alive)continue;m.cd=Math.max(0,m.cd-dt);const dx=game.x-m.x;if(Math.abs(dx)<190){m.dir=Math.sign(dx)||m.dir;m.x+=m.dir*28*dt;if(Math.abs(dx)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}else{m.x+=m.dir*15*dt;if(m.x<240||m.x>world.width-100)m.dir*=-1}}
  for(const d of game.drops){if(!d.got&&Math.abs(d.x-game.x)<35){d.got=true;game.gold+=3;say('拾取掉落物，金币 +3');persist()}}game.drops=game.drops.filter(d=>!d.got);
  world.camera=clamp(game.x-W*.43,0,Math.max(0,world.width-W));updateUI();
@@ -125,5 +125,5 @@ function bindControls(){
 }
 ui('reset').addEventListener('click',()=>{if(confirm('确定重新开始？当前角色进度会重置。')){localStorage.removeItem(saveKey);game=fresh();setMap(0);updateUI();say('新的冒险开始了！')}});
 function loop(t){const dt=Math.min(.04,(t-(loop.last||t))/1000||0);loop.last=t;update(dt);frame();requestAnimationFrame(loop)}
-game=fresh();setMap(0);bindControls();updateUI();requestAnimationFrame(loop);
+game=fresh();setMap(0);restore();bindControls();updateUI();requestAnimationFrame(loop);
 })();
