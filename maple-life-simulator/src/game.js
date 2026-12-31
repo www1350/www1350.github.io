@@ -2,23 +2,30 @@
 const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
 const W=960,H=540,world={width:1800,camera:0},keys={left:false,right:false,up:false,down:false,jump:false,attack:false,skill:false};
 const ui=id=>document.getElementById(id);const saveKey='maple-field-save-v1';
-// Original MapleStory PC client renders (GMS v83, classic-era resource set).
-// Images are rendered by MapleStory.IO from original client data, not hand-drawn substitutes.
-function loadArt(url){const image=new Image();image.decoding='async';image.src=url;return image}
+// Prefer the Chinese CMS client archive; fall back to the matching classic-era GMS client if a resource is absent.
+function loadArt(path){const image=new Image();image.decoding='async';image.onerror=()=>{image.onerror=null;image.src='https://maplestory.io/api/GMS/83/'+path};image.src='https://maplestory.io/api/CMS/148/'+path;return image}
 const art={
- map:loadArt('https://maplestory.io/api/GMS/83/map/104000001/render'),
+ map:loadArt('map/104000001/render'),
  player:{
-  stand:loadArt('https://maplestory.io/api/GMS/83/Character/2000/0/stand1/0'),
-  walk:[0,1,2,3].map(i=>loadArt('https://maplestory.io/api/GMS/83/Character/2000/0/walk1/'+i)),
-  attack:[0,1,2,3].map(i=>loadArt('https://maplestory.io/api/GMS/83/Character/2000/0/attack1/'+i))
+  stand:loadArt('Character/2000/0/stand1/0'),
+  walk:[0,1,2,3].map(i=>loadArt('Character/2000/0/walk1/'+i)),
+  attack:[0,1,2,3].map(i=>loadArt('Character/2000/0/attack1/'+i))
  },
- snail:loadArt('https://maplestory.io/api/GMS/83/mob/100100/render/animated/stand'),
- blueSnail:loadArt('https://maplestory.io/api/GMS/83/mob/100101/render/animated/stand'),
- slime:loadArt('https://maplestory.io/api/GMS/83/mob/210100/render/animated/stand')
+ snail:loadArt('mob/100100/render/animated/stand'),
+ blueSnail:loadArt('mob/100101/render/animated/stand'),
+ slime:loadArt('mob/210100/render/animated/stand')
 };
-let game;
+let game;let mapApplied=false;
+function applyMapDimensions(){
+ if(mapApplied||!art.map.complete||!art.map.naturalWidth)return;
+ const mapWidth=art.map.naturalWidth*(H/art.map.naturalHeight),ratio=mapWidth/world.width;
+ world.width=mapWidth;
+ if(game){game.x*=ratio;for(const m of game.monsters)m.x*=ratio}
+ mapApplied=true;
+}
+art.map.onload=applyMapDimensions;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function fresh(){return {x:145,y:444,vx:0,vy:0,onGround:false,face:1,hp:50,maxHp:50,atk:6,def:1,level:1,exp:0,nextExp:30,gold:0,kills:0,attackCd:0,skillCd:0,invuln:0,frame:0,monsters:[{type:'slime',x:460,y:444,hp:16,max:16,dir:-1,cd:0,alive:true},{type:'blueSnail',x:760,y:444,hp:22,max:22,dir:1,cd:0,alive:true},{type:'slime',x:1130,y:444,hp:16,max:16,dir:-1,cd:0,alive:true},{type:'blueSnail',x:1450,y:444,hp:22,max:22,dir:1,cd:0,alive:true}],drops:[],message:'靠近怪物，按攻击键开始练习！',messageTime:0,respawn:0};}
+function fresh(){const s=world.width/1800;return {x:145*s,y:444,vx:0,vy:0,onGround:false,face:1,hp:50,maxHp:50,atk:6,def:1,level:1,exp:0,nextExp:30,gold:0,kills:0,attackCd:0,skillCd:0,invuln:0,frame:0,monsters:[{type:'slime',x:460*s,y:444,hp:16,max:16,dir:-1,cd:0,alive:true},{type:'blueSnail',x:760*s,y:444,hp:22,max:22,dir:1,cd:0,alive:true},{type:'slime',x:1130*s,y:444,hp:16,max:16,dir:-1,cd:0,alive:true},{type:'blueSnail',x:1450*s,y:444,hp:22,max:22,dir:1,cd:0,alive:true}],drops:[],message:'靠近怪物，按攻击键开始练习！',messageTime:0,respawn:0};}
 function persist(){try{localStorage.setItem(saveKey,JSON.stringify({level:game.level,exp:game.exp,nextExp:game.nextExp,hp:game.hp,maxHp:game.maxHp,atk:game.atk,def:game.def,gold:game.gold,kills:game.kills}))}catch(e){}}
 function restore(){try{let s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s)Object.assign(game,s)}catch(e){}}
 function say(t){game.message=t;game.messageTime=2.6;ui('message').textContent=t}
@@ -26,12 +33,9 @@ function updateUI(){ui('level').textContent='Lv.'+game.level;ui('hptext').textCo
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
 function scenery(){
  if(art.map.complete&&art.map.naturalWidth){
+  applyMapDimensions();
   const scale=H/art.map.naturalHeight;
   const mapWidth=art.map.naturalWidth*scale;
-  if(Math.abs(world.width-mapWidth)>2&&game&&game.frame<.2){
-   const ratio=mapWidth/world.width;world.width=mapWidth;game.x*=ratio;
-   for(const m of game.monsters)m.x*=ratio;
-  }
   ctx.fillStyle='#91d5ec';ctx.fillRect(0,0,W,H);
   ctx.drawImage(art.map,-world.camera,0,mapWidth,H);
  }else{
@@ -76,5 +80,5 @@ function bindButton(el,key){let down=e=>{e.preventDefault();if(key==='jump'||key
 document.querySelectorAll('[data-key]').forEach(b=>bindButton(b,b.dataset.key));
 window.addEventListener('keydown',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=true;if(['ArrowRight','d','D'].includes(e.key))keys.right=true;if(['ArrowUp','w','W',' '].includes(e.key)){if(!e.repeat)keys.up=true}if(['ArrowDown','s','S'].includes(e.key))keys.down=true;if(['z','Z','j','J','Enter'].includes(e.key)){if(!e.repeat)keys.attack=true}if(['x','X','k','K'].includes(e.key)){if(!e.repeat)keys.skill=true}});window.addEventListener('keyup',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=false;if(['ArrowRight','d','D'].includes(e.key))keys.right=false;if(['ArrowDown','s','S'].includes(e.key))keys.down=false});
 ui('reset').addEventListener('click',()=>{if(confirm('确定重新开始？等级和金币将重置。')){localStorage.removeItem(saveKey);game=fresh();updateUI();say('新的冒险开始了！')}});
-game=fresh();restore();updateUI();requestAnimationFrame(loop);
+game=fresh();restore();applyMapDimensions();updateUI();requestAnimationFrame(loop);
 })();
