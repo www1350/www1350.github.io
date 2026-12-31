@@ -270,9 +270,11 @@ function drawBackground(){
  // 初始地图使用本地绘制：背景、平台和碰撞坐标共用同一套世界坐标，不再依赖远端裁切图。
  if(game.mapIndex===0){
   const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#8fd8f0');sky.addColorStop(1,'#e2f3d2');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-  ctx.fillStyle='#b5dfad';ctx.beginPath();ctx.moveTo(0,355);ctx.quadraticCurveTo(180,250,360,350);ctx.quadraticCurveTo(560,245,760,350);ctx.quadraticCurveTo(870,300,960,350);ctx.lineTo(960,540);ctx.lineTo(0,540);ctx.fill();
-  for(let i=0;i<9;i++){const x=((i*247-world.camera*.22)%1120+1120)%1120-80,y=300+(i%3)*24;ctx.fillStyle='#8bc58a';ctx.fillRect(x-5,y,10,80);ctx.fillStyle=i%2?'#4eaa70':'#65b879';ctx.beginPath();ctx.arc(x,y-10,30,0,Math.PI*2);ctx.arc(x-19,y+8,22,0,Math.PI*2);ctx.arc(x+19,y+8,22,0,Math.PI*2);ctx.fill()}
-  ctx.fillStyle='rgba(255,255,255,.72)';for(let i=0;i<4;i++){const x=((i*310-world.camera*.12)%1100+1100)%1100-50,y=90+(i%2)*55;ctx.beginPath();ctx.arc(x,y,18,0,Math.PI*2);ctx.arc(x+22,y-7,24,0,Math.PI*2);ctx.arc(x+48,y,17,0,Math.PI*2);ctx.fill()}
+  // Pixel-art port outskirts: stepped hills, block clouds and chunky trees.
+  ctx.fillStyle='#9fcf9a';for(let i=0;i<8;i++){const x=((i*230-world.camera*.16)%1500+1500)%1500-160,y=300+(i%3)*18;ctx.fillRect(x,y,190,240);ctx.fillRect(x+28,y-22,130,22);ctx.fillRect(x+58,y-42,76,20)}
+  ctx.fillStyle='#6fac70';for(let i=0;i<7;i++){const x=((i*275-world.camera*.24)%1650+1650)%1650-120,y=335+(i%2)*12;ctx.fillRect(x+16,y-70,20,90);ctx.fillRect(x,y-98,52,28);ctx.fillRect(x-12,y-78,76,26);ctx.fillRect(x+8,y-116,36,22);ctx.fillStyle='#8bc879';ctx.fillRect(x+8,y-92,34,12);ctx.fillStyle='#6fac70'}
+  ctx.fillStyle='rgba(255,255,255,.85)';for(let i=0;i<4;i++){const x=((i*310-world.camera*.12)%1100+1100)%1100-50,y=92+(i%2)*48;ctx.fillRect(x+14,y,44,14);ctx.fillRect(x,y+8,72,13);ctx.fillRect(x+24,y-9,28,10)}
+
   for(const p of mapPhysics.platforms){const x=p.x1-world.camera,w=p.x2-p.x1,y=p.yAt((p.x1+p.x2)/2)-world.cameraY;if(x+w<0||x>W)continue;ctx.fillStyle='#805a3b';ctx.fillRect(x,y,w,18);ctx.fillStyle='#68b95c';ctx.fillRect(x,y,w,7);ctx.fillStyle='#a5d77b';ctx.fillRect(x,y,w,2);ctx.fillStyle='rgba(40,65,35,.18)';for(let k=12;k<w;k+=38)ctx.fillRect(x+k,y+9,13,2)}
   return;
  }
