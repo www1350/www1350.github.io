@@ -79,7 +79,8 @@ function drawPlayer(){const moving=Math.abs(game.vx)>5,attacking=game.attackCd>.
 function drawMonster(m){if(!m.alive)return;drawSprite(mobArt[mobs[m.type].id],m.x-world.camera,m.y,58,56,m.dir<0);const x=m.x-world.camera;rect(x-23,m.y-61,46,5,'#243b4d');rect(x-22,m.y-60,44*m.hp/m.max,3,'#dc4c55')}
 function drawDrops(){for(const d of game.drops)drawSprite(items[d.item],d.x-world.camera,d.y+10,24,24)}
 function frame(){drawBackground();for(const m of game.monsters)drawMonster(m);drawDrops();drawPlayer();if(game.attackCd>.28){ctx.strokeStyle='#fff2a1';ctx.lineWidth=5;ctx.beginPath();ctx.arc(game.x-world.camera+game.face*35,game.y-48,25,-1.15,1.15);ctx.stroke()}}
-function awardExp(value){if(game.level>=120)return;game.exp+=value;while(game.exp>=game.nextExp&&game.level<120){game.exp-=game.nextExp;game.level++;game.nextExp+=game.level<10?4:game.level<30?12:game.level<70?25:45;game.maxHp+=5;game.maxMp+=3;game.hp=game.maxHp;game.mp=game.maxMp;game.atk+=1;onLevelUp()}persist()}
+function processLevelUps(){while(game.exp>=game.nextExp&&game.level<120&&!game.modal){game.exp-=game.nextExp;game.level++;game.nextExp+=game.level<10?4:game.level<30?12:game.level<70?25:45;game.maxHp+=5;game.maxMp+=3;game.hp=game.maxHp;game.mp=game.maxMp;game.atk+=1;onLevelUp();if(game.modal)break}}
+function awardExp(value){if(game.level>=120)return;game.exp+=value;processLevelUps();persist()}
 function onLevelUp(){
  say('升级！现在 Lv.'+game.level);
  if(game.level===10&&!game.classKey)showFirstJob();
@@ -90,9 +91,9 @@ function onLevelUp(){
 function openModal(title,desc,choices){game.modal=true;ui('modal-title').textContent=title;ui('modal-desc').textContent=desc;const list=ui('modal-choices');list.innerHTML='';choices.forEach(choice=>{const b=document.createElement('button');b.className='job-choice';b.textContent=choice.label;b.addEventListener('click',choice.action);list.appendChild(b)});ui('job-modal').hidden=false}
 function closeModal(){game.modal=false;ui('job-modal').hidden=true}
 function showFirstJob(){openModal('第一次转职 · 选择职业','Lv.10 已达到。选择一条职业道路，之后的成长将沿着这条路线进行。',[{label:'战士 · 勇士部落',action:()=>chooseClass('warrior')},{label:'魔法师 · 魔法密林',action:()=>chooseClass('mage')},{label:'弓箭手 · 射手村',action:()=>chooseClass('bowman')},{label:'飞侠 · 废弃都市',action:()=>chooseClass('thief')}])}
-function chooseClass(key){const c=classInfo[key];game.classKey=key;game.branchIndex=-1;game.jobName=c.label;game.skillName=c.branchSkills[0][0];game.skillMult=c.mult;game.skillRange=c.range;game.atk+=3;avatarItems=gear[key]+','+outfits;refreshAvatar(!!c.twoHanded);closeModal();setMapForLevel(true);say('转职成为'+c.label+'！前往'+c.town+'附近的练级场。');persist()}
+function chooseClass(key){const c=classInfo[key];game.classKey=key;game.branchIndex=-1;game.jobName=c.label;game.skillName=c.branchSkills[0][0];game.skillMult=c.mult;game.skillRange=c.range;game.atk+=3;avatarItems=gear[key]+','+outfits;refreshAvatar(!!c.twoHanded);closeModal();setMapForLevel(true);say('转职成为'+c.label+'！前往'+c.town+'附近的练级场。');processLevelUps();persist()}
 function showSecondJob(){const c=classInfo[game.classKey];openModal('第二次转职 · 选择分支','选择专精方向。这个选择会决定三转和四转职业。',c.branch.map((name,index)=>({label:name,action:()=>chooseBranch(index)})))}
-function chooseBranch(index){const c=classInfo[game.classKey];game.branchIndex=index;game.jobName=c.branch[index];game.skillName=c.branchSkills[index][1];game.atk+=4;game.skillMult=c.mult+.4;closeModal();setMapForLevel(true);say('二转完成：'+game.jobName+'！解锁 '+game.skillName);persist()}
+function chooseBranch(index){const c=classInfo[game.classKey];game.branchIndex=index;game.jobName=c.branch[index];game.skillName=c.branchSkills[index][1];game.atk+=4;game.skillMult=c.mult+.4;closeModal();setMapForLevel(true);say('二转完成：'+game.jobName+'！解锁 '+game.skillName);processLevelUps();persist()}
 function setMapForLevel(showMessage){
  let idx=0;if(game.level>=120)idx=4;else if(game.level>=70)idx=3;else if(game.level>=30)idx=2;else if(game.level>=10)idx=1;
  if(game.classKey){const c=classInfo[game.classKey],names=[c.town+'附近：'+c.fieldName,c.town+'二转练级场',c.town+'三转练级场',c.town+'四转练级场'];
