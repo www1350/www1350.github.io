@@ -68,6 +68,7 @@ function updateUI(){
  ui('gold').textContent=game.gold;ui('atk').textContent=game.atk;ui('def').textContent=game.def;ui('kills').textContent=game.kills;
  ui('target').textContent=game.messageTime>0?game.message:'野外练级';ui('skill').textContent=game.skillName||'技能';ui('mapname').textContent=game.mapName;
 }
+function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
 function drawBackground(){
  ctx.fillStyle='#8fd3e8';ctx.fillRect(0,0,W,H);
  if(art.map.complete&&art.map.naturalWidth)ctx.drawImage(art.map,-world.camera,0,world.width,H)
