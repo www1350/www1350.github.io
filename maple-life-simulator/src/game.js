@@ -188,7 +188,7 @@ function update(dt){
  if((keys.jump||keys.up)&&game.onGround){game.vy=-430;game.onGround=false;game.platformId=null}
  const previousY=game.y;game.vy+=1000*dt;game.y+=game.vy*dt;
  if(game.vy>=0){let landing=null;for(const p of mapPhysics.platforms){if(game.x<p.x1||game.x>p.x2)continue;const py=p.yAt(game.x);if(previousY<=py+2&&game.y>=py-2&&(!landing||py<landing.y))landing={platform:p,y:py}}if(landing){game.y=landing.y;game.vy=0;game.onGround=true;game.platformId=landing.platform.id}}
- if(!mapPhysics.platforms.length&&game.y>=GROUND){game.y=GROUND;game.vy=0;game.onGround=true}
+ if((!mapPhysics.platforms.length||game.y>H-24||!Number.isFinite(game.y))&&game.y>=GROUND){game.y=GROUND;game.vy=0;game.onGround=true;game.platformId=null}
  if(pendingAttack){attack();pendingAttack=false}if(pendingSkill){skill();pendingSkill=false}if(game.modal){updateUI();return}
  for(const m of game.monsters){if(!m.alive){m.respawn-=dt;if(m.respawn<=0){m.alive=true;m.hp=m.max;m.x=m.homeX;m.y=m.homeY;m.dir=m.homeX>world.width/2?-1:1;m.cd=0}continue}m.cd=Math.max(0,m.cd-dt);m.x+=m.dir*12*dt;if(m.x<=m.minX){m.x=m.minX;m.dir=1}else if(m.x>=m.maxX){m.x=m.maxX;m.dir=-1}if(m.platformId!==null){const p=mapPhysics.platforms.find(p=>p.id===m.platformId);if(p)m.y=p.yAt(m.x)}if(Math.abs(game.x-m.x)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}
  for(const d of game.drops){if(!d.got&&Math.abs(d.x-game.x)<35){d.got=true;game.gold+=3;say('拾取掉落物，金币 +3');persist()}}game.drops=game.drops.filter(d=>!d.got);
