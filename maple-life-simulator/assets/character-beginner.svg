@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 250">
+<ellipse cx="90" cy="239" rx="49" ry="8" fill="#315f49" opacity=".2"/>
+<!-- hair behind -->
+<path d="M49 78Q33 34 65 17Q104-3 134 28Q154 53 133 98L55 103Z" fill="#78472f" stroke="#52382e" stroke-width="7"/>
+<path d="M50 55Q43 18 83 13Q116 8 133 39Q112 28 96 44Q77 58 51 72Z" fill="#a96a42"/>
+<!-- ears/head -->
+<circle cx="45" cy="86" r="13" fill="#ffd0a0" stroke="#8e5b46" stroke-width="4"/><circle cx="135" cy="86" r="13" fill="#ffd0a0" stroke="#8e5b46" stroke-width="4"/>
+<path d="M52 52Q90 27 128 53Q143 70 132 116Q125 151 90 153Q55 151 48 116Q39 76 52 52Z" fill="#ffd6ad" stroke="#8e5b46" stroke-width="6"/>
+<path d="M49 76Q44 35 83 29Q119 24 139 61Q119 50 104 60Q82 74 49 76Z" fill="#8b5334"/>
+<path d="M58 83Q65 65 81 64Q72 83 58 91Z" fill="#a96a42"/><path d="M105 63Q124 61 132 82Q117 81 105 73Z" fill="#a96a42"/>
+<ellipse cx="75" cy="104" rx="6" ry="9" fill="#34465b"/><ellipse cx="108" cy="104" rx="6" ry="9" fill="#34465b"/><circle cx="77" cy="101" r="2.5" fill="#fff"/><circle cx="110" cy="101" r="2.5" fill="#fff"/>
+<path d="M81 127Q91 135 101 127" fill="none" stroke="#bd6e65" stroke-width="4" stroke-linecap="round"/><ellipse cx="59" cy="122" rx="9" ry="6" fill="#f49c9c" opacity=".55"/><ellipse cx="123" cy="122" rx="9" ry="6" fill="#f49c9c" opacity=".55"/>
+<!-- body tunic -->
+<path d="M43 160Q90 142 137 160L150 211Q91 229 30 211Z" fill="#4d8ed3" stroke="#315b8e" stroke-width="7" stroke-linejoin="round"/>
+<path d="M57 159Q90 176 123 159L113 191H68Z" fill="#f1f4e8" stroke="#c6c8b8" stroke-width="4"/>
+<path d="M83 174L91 182L99 174" fill="none" stroke="#d5a55f" stroke-width="5"/>
+<!-- arms -->
+<path d="M42 166L20 196Q15 207 28 213L54 190" fill="#ffd0a0" stroke="#8e5b46" stroke-width="6" stroke-linejoin="round"/>
+<path d="M138 166L160 196Q165 207 152 213L126 190" fill="#ffd0a0" stroke="#8e5b46" stroke-width="6" stroke-linejoin="round"/>
+<!-- legs and boots -->
+<path d="M59 211L84 212L80 235H53Z M97 212L122 211L128 235H101Z" fill="#e9c08b" stroke="#8e5b46" stroke-width="6"/>
+<path d="M48 229Q67 221 84 233L82 245H42Q36 238 48 229Z M98 233Q116 221 133 229Q145 238 136 245H100Z" fill="#76513d" stroke="#4e392f" stroke-width="6"/>
+</svg>
