@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
 const W=960,H=540,GROUND=444,world={width:1800,height:540,camera:0,cameraY:0};
-let mapPhysics={platforms:[],bounds:{x:0,y:0,width:1800,height:540},spawnPoints:[]};
+let mapPhysics={platforms:[],bounds:{x:0,y:0,width:1800,height:540},spawnPoints:[],version:'CMS/148'};
 const keys={left:false,right:false,up:false,down:false,jump:false};const ui=id=>document.getElementById(id),saveKey='maple-field-save-v2';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function loadArt(path){const image=new Image();image.decoding='async';image.onerror=()=>{if(!image.dataset.fallback){image.dataset.fallback='1';image.src='https://maplestory.io/api/GMS/83/'+path}};image.src='https://maplestory.io/api/CMS/148/'+path;return image}
@@ -12,6 +12,7 @@ const mobs={
  shroom:{id:120100,name:'蘑菇仔',level:2,hp:20,exp:5,atk:3,item:4000001},
  orangeMushroom:{id:1210102,name:'花蘑菇',level:8,hp:80,exp:15,atk:5,item:4000002},
  blueMushroom:{id:2220100,name:'蓝蘑菇',level:20,hp:350,exp:32,atk:12,item:4000006},
+ blueSlime:{id:1210103,name:'蓝水灵',level:15,hp:240,exp:26,atk:10,item:4000037},
  slime:{id:210100,name:'绿水灵',level:6,hp:50,exp:10,atk:5,item:4000016},
  stump:{id:130100,name:'木妖',level:4,hp:40,exp:8,atk:4,item:4000003},
  darkStump:{id:1110101,name:'黑木妖',level:10,hp:250,exp:18,atk:6,item:4000003},
@@ -34,14 +35,14 @@ const mobArt={},items={};
 Object.values(mobs).forEach(m=>{mobArt[m.id]=loadArt('mob/'+m.id+'/render/stand');items[m.item]=loadArt('item/'+m.item+'/icon')});
 const gear={warrior:1302000,mage:1372000,bowman:1452000,thief:1472000},outfits='1040002,1060002,1072001,30000,20000';
 let avatarItems='1302000,'+outfits;
-const art={mapLayers:[],stand:null,walk:[],attack:[]};
-function refreshAvatar(twoHanded=false,attackAction='swingO1'){const base='Character/2000/'+avatarItems+'/',stand=twoHanded?'stand2':'stand1',walk=twoHanded?'walk2':'walk1';art.stand=loadArt(base+stand+'/0');art.walk=[0,1,2,3].map(i=>loadArt(base+walk+'/'+i));art.attack=[0,1,2,3].map(i=>loadArt(base+attackAction+'/'+i));}
+const art={mapLayers:[],stand:null,walk:[],attack:[],skill:[]};
+function refreshAvatar(twoHanded=false,attackAction='swingO1',skillAction=attackAction){const base='Character/2000/'+avatarItems+'/',stand=twoHanded?'stand2':'stand1',walk=twoHanded?'walk2':'walk1';art.stand=loadArt(base+stand+'/0');art.walk=[0,1,2,3].map(i=>loadArt(base+walk+'/'+i));art.attack=[0,1,2,3].map(i=>loadArt(base+attackAction+'/'+i));art.skill=[0,1,2,3].map(i=>loadArt(base+skillAction+'/'+i));}
 refreshAvatar();
 const classInfo={
  warrior:{attackAction:'swingO1',label:'战士',town:'勇士部落',field:102010000,fieldName:'勇士村西入口',branch:['剑客','准骑士','枪战士'],third:['勇士','骑士','龙骑士'],fourth:['英雄','圣骑士','黑骑士'],skill:['强力攻击','群体攻击','斗气集中','葵花宝典'],branchSkills:[['强力攻击','群体攻击','斗气集中','葵花宝典'],['强力攻击','烈焰之剑','寒冰之剑','圣灵之剑'],['强力攻击','精准枪','龙之献祭','龙咆哮']],weapon:1302000,range:105,mult:2.3,maps:[102010000,101030000,106000100,106000101],mapNames:['勇士村西入口','勇士部落东部','幽深的峡谷Ⅱ','火焰之地Ⅰ']},
  mage:{attackAction:'spell1',label:'魔法师',town:'魔法密林',field:100040000,fieldName:'魔法森林南部',branch:['火毒巫师','冰雷巫师','牧师'],third:['火毒魔法师','冰雷魔法师','祭司'],fourth:['火毒魔导师','冰雷魔导师','主教'],skill:['魔法双击','火焰箭','冰冻术','魔法闪耀'],branchSkills:[['魔法双击','火焰箭','末日烈焰','火流星'],['魔法双击','冰冻术','落雷枪','冰河锁链'],['魔法双击','群体治愈','圣光','圣龙召唤']],weapon:1372000,range:250,mult:2.6,maps:[100040000,100040110,100040105,100040106],mapNames:['魔法森林南部','树林的底层','巫婆森林Ⅰ','巫婆森林Ⅱ']},
  bowman:{attackAction:'shoot1',label:'弓箭手',town:'射手村',field:100010000,fieldName:'射手村东部小山',branch:['猎人','弩弓手'],third:['射手','游侠'],fourth:['神射手','箭神'],skill:['断魂箭','爆炸箭','烈火箭','暴风箭雨'],branchSkills:[['断魂箭','爆炸箭','烈火箭','暴风箭雨'],['断魂箭','穿透箭','升龙弩','神弩']],weapon:1452000,range:260,mult:2.5,twoHanded:true,maps:[100010000,100020000,100030000,100030000],mapNames:['射手村东部小山','射手村东部草丛','射手村东部树林','射手村东部树林']},
- thief:{attackAction:'swingO1',label:'飞侠',town:'废弃都市',field:103010000,fieldName:'废都南方工地',branch:['刺客','侠客'],third:['无影人','独行客'],fourth:['隐士','侠盗'],skill:['双飞斩','诅咒术','影分身','三飞闪'],branchSkills:[['双飞斩','驱逐','影分身','三飞闪'],['双刀斩','回旋斩','落叶斩','暗杀']],weapon:1472000,range:250,mult:2.7,maps:[103010000,103010001,103020000,103030000],mapNames:['废都南方工地','坠落主义','逆恩森林Ⅰ','废都森林 I']}
+ thief:{attackAction:'stabO1',skillAction:'shoot1',label:'飞侠',town:'废弃都市',field:103010000,fieldName:'废都南方工地',branch:['刺客','侠客'],third:['无影人','独行客'],fourth:['隐士','侠盗'],skill:['双飞斩','诅咒术','影分身','三飞闪'],branchSkills:[['双飞斩','双飞斩','影分身','三飞闪'],['双刀斩','回旋斩','落叶斩','暗杀']],weapon:1472000,range:250,mult:2.7,maps:[103010000,103010001,103020000,103030000],mapNames:['废都南方工地','坠落主义','逆恩森林Ⅰ','废都森林 I']}
 };
 const mapStages=[
  {id:104000100,name:'明珠港郊外',mobs:['snail','blueSnail'],level:1},
@@ -57,18 +58,18 @@ function mapBounds(data){
  return {x:Number(readField(b,'x','X'))||0,y:Number(readField(b,'y','Y'))||0,width:Number(readField(b,'width','Width'))||Number(readField(data,'width','Width'))||1800,height:Number(readField(b,'height','Height'))||Number(readField(data,'height','Height'))||540};
 }
 function mapPoint(x,y,bounds){const scale=world.width/bounds.width;return {x:(Number(x)-bounds.x)*scale,y:(Number(y)-bounds.y)*scale}}
-function loadMapLayer(mapId,layer,bounds){
+function loadMapLayer(mapId,layer,bounds,preferredVersion='CMS/148'){
  return new Promise(resolve=>{
   const image=new Image();image.decoding='async';
   const query='?minX='+Math.floor(bounds.x)+'&minY='+Math.floor(bounds.y);
-  let versionIndex=0;const versions=['CMS/148','GMS/83'];
+  let versionIndex=0;const versions=[preferredVersion,...['CMS/148','GMS/83'].filter(v=>v!==preferredVersion)];
   image.onload=()=>resolve({layer,image});
   image.onerror=()=>{versionIndex++;if(versionIndex<versions.length)image.src='https://maplestory.io/api/'+versions[versionIndex]+'/map/'+mapId+'/render/layer/'+layer+'/0'+query;else resolve(null)};
   image.src='https://maplestory.io/api/'+versions[0]+'/map/'+mapId+'/render/layer/'+layer+'/0'+query;
  });
 }
-async function loadMapLayers(mapId,bounds){
- const layers=await Promise.all(Array.from({length:16},(_,layer)=>loadMapLayer(mapId,layer,bounds)));
+async function loadMapLayers(mapId,bounds,preferredVersion='CMS/148'){
+ const layers=await Promise.all(Array.from({length:16},(_,layer)=>loadMapLayer(mapId,layer,bounds,preferredVersion)));
  return layers.filter(Boolean).sort((a,b)=>a.layer-b.layer);
 }
 function footholdY(fh,x){const x1=Number(readField(fh,'x1','X1')),x2=Number(readField(fh,'x2','X2')),y1=Number(readField(fh,'y1','Y1')),y2=Number(readField(fh,'y2','Y2'));if(!Number.isFinite(x1+x2+y1+y2))return NaN;return x2===x1?y1:y1+(y2-y1)*(x-x1)/(x2-x1)}
@@ -134,9 +135,9 @@ function createMonsters(map,spawnPoints=null){
 }
 const mapSpawnCache=new Map();let mapLoadToken=0;
 async function getMapSpawnPoints(mapId,map){
- if(mapSpawnCache.has(mapId)){const cached=mapSpawnCache.get(mapId);mapPhysics={platforms:cached.platforms,bounds:cached.bounds,spawnPoints:cached.points,spawnPoint:cached.spawnPoint||null};world.height=Math.max(H,cached.bounds.height*world.width/cached.bounds.width+180);return cached.points;}
- let data=null;
- for(const version of ['CMS/148','GMS/83']){try{const response=await fetch('https://maplestory.io/api/'+version+'/map/'+mapId,{mode:'cors'});if(response.ok){data=await response.json();break}}catch(e){}}
+ if(mapSpawnCache.has(mapId)){const cached=mapSpawnCache.get(mapId);mapPhysics={platforms:cached.platforms,bounds:cached.bounds,spawnPoints:cached.points,spawnPoint:cached.spawnPoint||null,version:cached.version||'CMS/148'};world.height=Math.max(H,cached.bounds.height*world.width/cached.bounds.width+180);return cached.points;}
+ let data=null,dataVersion='CMS/148';
+ for(const version of ['CMS/148','GMS/83']){try{const response=await fetch('https://maplestory.io/api/'+version+'/map/'+mapId,{mode:'cors'});if(response.ok){data=await response.json();dataVersion=version;break}}catch(e){}}
  if(!data)return [];
  const mapData=readField(data,'map','Map')||data;
  const bounds=mapBounds(mapData);world.height=Math.max(H,bounds.height*world.width/bounds.width+180);
@@ -149,7 +150,7 @@ async function getMapSpawnPoints(mapId,map){
   return {id,x1:Math.min(a.x,b.x),x2:Math.max(a.x,b.x),yAt(rawX){const raw=rawX*bounds.width/world.width+bounds.x;return mapPoint(raw,footholdY(fh,raw),bounds).y},raw:fh};
  }).filter(Boolean);
  const byFh=new Map(platforms.map(p=>[p.id,p]));
- mapPhysics={platforms,bounds,spawnPoints:[]};
+ mapPhysics={platforms,bounds,spawnPoints:[],version:dataVersion};
  const rawMobs=readField(mapData,'mobs','Mobs')||[];
  const mobList=Array.isArray(rawMobs)?rawMobs:Object.values(rawMobs);
  const rawPortals=readField(mapData,'portals','Portals')||[];
@@ -175,18 +176,18 @@ async function getMapSpawnPoints(mapId,map){
  }).filter(Boolean);
  mapPhysics.spawnPoints=points;
  mapPhysics.spawnPoint=spawnPoint;
- mapSpawnCache.set(mapId,{points,platforms,bounds,spawnPoint});return points;
+ mapSpawnCache.set(mapId,{points,platforms,bounds,spawnPoint,version:dataVersion});return points;
 }
-function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,mapLoading:false,platformId:null,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,attackAnim:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],skillEffects:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
+function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,mapLoading:false,platformId:null,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,attackAnim:0,skillAnim:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],skillEffects:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
 function setMap(index){
  const map=mapStages[index]||mapStages[0];game.mapIndex=index;game.mapId=map.id;game.mapName=map.name;
  game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;game.onGround=false;game.platformId=null;game.mapLoading=true;world.camera=0;world.cameraY=0;world.height=H;
  art.mapLayers=[];ui('mapname').textContent=map.name;say('到达 '+map.name+'！');
- const token=++mapLoadToken;mapPhysics={platforms:[],bounds:{x:0,y:0,width:world.width,height:H},spawnPoints:[]};game.monsters=[];
+ const token=++mapLoadToken;mapPhysics={platforms:[],bounds:{x:0,y:0,width:world.width,height:H},spawnPoints:[],version:'CMS/148'};game.monsters=[];
  getMapSpawnPoints(map.id,map).then(async points=>{
   if(token!==mapLoadToken)return;
   const bounds=mapPhysics.bounds;
-  const layers=await loadMapLayers(map.id,bounds);
+  const layers=await loadMapLayers(map.id,bounds,mapPhysics.version||'CMS/148');
   if(token!==mapLoadToken)return;
   art.mapLayers=layers;
   game.monsters=createMonsters(map,points);
@@ -201,7 +202,7 @@ function setMap(index){
  }).catch(()=>{if(token!==mapLoadToken)return;game.monsters=[];art.mapLayers=[];game.mapLoading=false;say('地图数据加载失败，请稍后重试。')});
 }
 function persist(){try{localStorage.setItem(saveKey,JSON.stringify({level:game.level,exp:game.exp,nextExp:game.nextExp,hp:game.hp,maxHp:game.maxHp,mp:game.mp,maxMp:game.maxMp,atk:game.atk,def:game.def,gold:game.gold,kills:game.kills,classKey:game.classKey,branchIndex:game.branchIndex,jobName:game.jobName,skillName:game.skillName,mapIndex:game.mapIndex}))}catch(e){}}
-function restore(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){Object.assign(game,s);if(game.classKey){const c=classInfo[game.classKey];avatarItems=gear[game.classKey]+','+outfits;refreshAvatar(!!c.twoHanded,c.attackAction);game.skillRange=c.range;game.skillMult=c.mult+(game.branchIndex>=0?.4:0);const branch=game.branchIndex>=0?game.branchIndex:0,skills=c.branchSkills[branch];game.skillName=game.level>=120?skills[3]:game.level>=70?skills[2]:game.branchIndex>=0?skills[1]:skills[0];setMapForLevel(false);if(game.level>=30&&game.branchIndex===-1)showSecondJob()}else{setMap(0);if(game.level>=10)showFirstJob()}}}catch(e){}}
+function restore(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){Object.assign(game,s);if(game.classKey){const c=classInfo[game.classKey];avatarItems=gear[game.classKey]+','+outfits;refreshAvatar(!!c.twoHanded,c.attackAction,c.skillAction||c.attackAction);game.skillRange=c.range;game.skillMult=c.mult+(game.branchIndex>=0?.4:0);const branch=game.branchIndex>=0?game.branchIndex:0,skills=c.branchSkills[branch];game.skillName=game.level>=120?skills[3]:game.level>=70?skills[2]:game.branchIndex>=0?skills[1]:skills[0];setMapForLevel(false);if(game.level>=30&&game.branchIndex===-1)showSecondJob()}else{setMap(0);if(game.level>=10)showFirstJob()}}}catch(e){}}
 function say(t){game.message=t;game.messageTime=3;ui('message').textContent=t}
 function updateUI(){
  ui('level').textContent='Lv.'+game.level;ui('job').textContent=game.jobName;
@@ -224,7 +225,7 @@ function drawBackground(){
  // 只绘制原版地图背景。Footholds 仅用于物理碰撞，绝不绘制成自制台子。
 }
 function drawSprite(image,x,feetY,scale=0.72,flip=false){if(!image||!image.complete||!image.naturalWidth)return false;const w=image.naturalWidth*scale,h=image.naturalHeight*scale;ctx.save();if(flip){ctx.translate(x,0);ctx.scale(-1,1);ctx.drawImage(image,-w/2,feetY-h,w,h)}else ctx.drawImage(image,x-w/2,feetY-h,w,h);ctx.restore();return true}
-function drawPlayer(){const ready=image=>!!(image&&image.complete&&image.naturalWidth>0);const moving=Math.abs(game.vx)>5;let image;if(game.attackAnim>0){const progress=1-game.attackAnim/.42;const index=Math.min(art.attack.length-1,Math.floor(progress*art.attack.length));image=art.attack[index];if(!ready(image))image=art.attack.find(ready)}else image=moving?art.walk[Math.floor(game.frame*10)%art.walk.length]:art.stand;if(!ready(image))image=ready(art.stand)?art.stand:(art.walk.find(ready)||null);if(!drawSprite(image,game.x-world.camera,game.y-world.cameraY,0.72,game.face>0)){const x=game.x-world.camera,screenY=game.y-world.cameraY;ctx.fillStyle='#315cba';ctx.fillRect(x-10,screenY-38,20,28);ctx.fillStyle='#f1c6a0';ctx.beginPath();ctx.arc(x,screenY-46,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('初心者',x,screenY-60)}}
+function drawPlayer(){const ready=image=>!!(image&&image.complete&&image.naturalWidth>0);const moving=Math.abs(game.vx)>5;let image;if(game.skillAnim>0){const progress=1-game.skillAnim/.42,index=Math.min(art.skill.length-1,Math.floor(progress*art.skill.length));image=art.skill[index];if(!ready(image))image=art.skill.find(ready)}else if(game.attackAnim>0){const progress=1-game.attackAnim/.42;const index=Math.min(art.attack.length-1,Math.floor(progress*art.attack.length));image=art.attack[index];if(!ready(image))image=art.attack.find(ready)}else image=moving?art.walk[Math.floor(game.frame*10)%art.walk.length]:art.stand;if(!ready(image))image=ready(art.stand)?art.stand:(art.walk.find(ready)||null);if(!drawSprite(image,game.x-world.camera,game.y-world.cameraY,0.72,game.face>0)){const x=game.x-world.camera,screenY=game.y-world.cameraY;ctx.fillStyle='#315cba';ctx.fillRect(x-10,screenY-38,20,28);ctx.fillStyle='#f1c6a0';ctx.beginPath();ctx.arc(x,screenY-46,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('初心者',x,screenY-60)}}
 function drawMonster(m){if(!m.alive)return;const image=mobArt[mobs[m.type].id],x=m.x-world.camera,screenY=m.y-world.cameraY;const drawn=drawSprite(image,x,screenY,0.72,m.dir<0);const h=drawn&&image.naturalHeight?image.naturalHeight*0.72:0;if(!drawn)return;rect(x-24,screenY-h-9,48,6,'#243b4d');rect(x-23,screenY-h-8,46*clamp(m.hp/m.max,0,1),4,'#dc4c55')}
 function drawDrops(){for(const d of game.drops)drawSprite(items[d.item],d.x-world.camera,d.y-world.cameraY+10,0.35)}
 function drawSkillEffects(){
@@ -248,7 +249,7 @@ function onLevelUp(){
 function openModal(title,desc,choices){game.modal=true;ui('modal-title').textContent=title;ui('modal-desc').textContent=desc;const list=ui('modal-choices');list.innerHTML='';choices.forEach(choice=>{const b=document.createElement('button');b.className='job-choice';b.textContent=choice.label;b.addEventListener('click',choice.action);list.appendChild(b)});ui('job-modal').hidden=false}
 function closeModal(){game.modal=false;ui('job-modal').hidden=true}
 function showFirstJob(){openModal('第一次转职 · 选择职业','Lv.10 已达到。选择一条职业道路，之后的成长将沿着这条路线进行。',[{label:'战士 · 勇士部落',action:()=>chooseClass('warrior')},{label:'魔法师 · 魔法密林',action:()=>chooseClass('mage')},{label:'弓箭手 · 射手村',action:()=>chooseClass('bowman')},{label:'飞侠 · 废弃都市',action:()=>chooseClass('thief')}])}
-function chooseClass(key){const c=classInfo[key];game.classKey=key;game.branchIndex=-1;game.jobName=c.label;game.skillName=c.branchSkills[0][0];game.skillMult=c.mult;game.skillRange=c.range;game.atk+=3;avatarItems=gear[key]+','+outfits;refreshAvatar(!!c.twoHanded,c.attackAction);closeModal();setMapForLevel(true);say('转职成为'+c.label+'！前往'+c.town+'附近的练级场。');processLevelUps();persist()}
+function chooseClass(key){const c=classInfo[key];game.classKey=key;game.branchIndex=-1;game.jobName=c.label;game.skillName=c.branchSkills[0][0];game.skillMult=c.mult;game.skillRange=c.range;game.atk+=3;avatarItems=gear[key]+','+outfits;refreshAvatar(!!c.twoHanded,c.attackAction,c.skillAction||c.attackAction);closeModal();setMapForLevel(true);say('转职成为'+c.label+'！前往'+c.town+'附近的练级场。');processLevelUps();persist()}
 function showSecondJob(){const c=classInfo[game.classKey];openModal('第二次转职 · 选择分支','选择专精方向。这个选择会决定三转和四转职业。',c.branch.map((name,index)=>({label:name,action:()=>chooseBranch(index)})))}
 function chooseBranch(index){const c=classInfo[game.classKey];game.branchIndex=index;game.jobName=c.branch[index];game.skillName=c.branchSkills[index][1];game.atk+=4;game.skillMult=c.mult+.4;closeModal();setMapForLevel(true);say('二转完成：'+game.jobName+'！解锁 '+game.skillName);processLevelUps();persist()}
 function setMapForLevel(showMessage){
@@ -259,7 +260,7 @@ function setMapForLevel(showMessage){
    warrior:[['blueSnail','redSnail','stump','darkStump','greenMushroom','axeStump'],['snail','blueSnail','stump','redSnail','darkStump','greenMushroom','axeStump','darkAxeStump'],['darkStump','axeStump','darkAxeStump','pig','fireBoar'],['darkAxeStump','fireBoar']],
    mage:[['snail','stump','slime','greenMushroom','axeStump'],['thornMushroom','lupin'],['witch','noSoulMonkey'],['witch','noSoulMonkey']],
    bowman:[['blueSnail','shroom','redSnail','slime','orangeMushroom','ribbonPig'],['pig','orangeMushroom'],['blueSnail','shroom','redSnail','slime','pig','ribbonPig','orangeMushroom','blueMushroom','ironHog'],['blueSnail','shroom','redSnail','slime','pig','ribbonPig','orangeMushroom','blueMushroom']],
-   thief:[['slime','redSnail','orangeMushroom','octopus'],['octopus','blueMushroom'],['blueSnail','shroom','redSnail','slime','pig','ribbonPig','orangeMushroom','blueMushroom','ironHog'],['blueSnail','shroom','redSnail','slime','pig','ribbonPig','orangeMushroom']]
+   thief:[['slime','redSnail','orangeMushroom','octopus'],['octopus','blueMushroom','blueSlime'],['blueSnail','shroom','redSnail','slime','pig','ribbonPig','orangeMushroom','blueMushroom','ironHog'],['blueSnail','shroom','redSnail','slime','pig','ribbonPig','orangeMushroom']]
   }[game.classKey];
   for(let i=1;i<5;i++){mapStages[i].id=c.maps[i-1];mapStages[i].name=names[i-1];mapStages[i].mobs=classMobs[i-1]}
  }
@@ -276,7 +277,7 @@ function attack(){
 }
 function skill(){
  if(game.skillCd>0||game.mp<5){say('MP 不足或技能尚未冷却。');return}
- game.skillCd=3;game.mp-=5;
+ game.skillCd=3;game.mp-=5;game.skillAnim=.42;
  const isDoubleThrow=game.classKey==='thief'&&game.skillName==='双飞斩';
  let count=0;
  const candidates=game.monsters.filter(m=>m.alive&&Math.abs(m.x-game.x)<=game.skillRange&&Math.abs(m.y-game.y)<=70&&((m.x-game.x)*game.face>=-30)).sort((a,b)=>Math.abs(a.x-game.x)-Math.abs(b.x-game.x));
@@ -293,7 +294,7 @@ function skill(){
  say(count?(isDoubleThrow?'双飞斩！双镖命中 '+count+' 只怪物。':game.skillName+'！命中 '+count+' 只怪物。'):(isDoubleThrow?'双飞斩！附近没有可攻击的目标。':game.skillName+'！但没有命中怪物。'));persist();
 }
 function update(dt){
- if(game.modal||game.mapLoading)return;game.frame+=dt;game.attackCd=Math.max(0,game.attackCd-dt);game.attackAnim=Math.max(0,game.attackAnim-dt);game.skillCd=Math.max(0,game.skillCd-dt);game.invuln=Math.max(0,game.invuln-dt);game.messageTime=Math.max(0,game.messageTime-dt);
+ if(game.modal||game.mapLoading)return;game.frame+=dt;game.attackCd=Math.max(0,game.attackCd-dt);game.attackAnim=Math.max(0,game.attackAnim-dt);game.skillAnim=Math.max(0,game.skillAnim-dt);game.skillCd=Math.max(0,game.skillCd-dt);game.invuln=Math.max(0,game.invuln-dt);game.messageTime=Math.max(0,game.messageTime-dt);
  const dir=(keys.right?1:0)-(keys.left?1:0);game.vx=dir*220;if(dir)game.face=dir;
  const previousY=game.y;
  game.x=clamp(game.x+game.vx*dt,25,Math.max(80,world.width-25));
