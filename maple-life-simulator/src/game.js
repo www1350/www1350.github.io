@@ -34,7 +34,7 @@ const mobArt={},items={};
 Object.values(mobs).forEach(m=>{mobArt[m.id]=loadArt('mob/'+m.id+'/render/stand');items[m.item]=loadArt('item/'+m.item+'/icon')});
 const gear={warrior:1302000,mage:1372000,bowman:1452000,thief:1472000},outfits='1040002,1060002,1072001,30000,20000';
 let avatarItems='1302000,'+outfits;
-const art={map:loadArt('map/104000100/render'),stand:null,walk:[],attack:[]};
+const art={mapLayers:[],stand:null,walk:[],attack:[]};
 function refreshAvatar(twoHanded=false,attackAction='swingO1'){const base='Character/2000/'+avatarItems+'/',stand=twoHanded?'stand2':'stand1',walk=twoHanded?'walk2':'walk1';art.stand=loadArt(base+stand+'/0');art.walk=[0,1,2,3].map(i=>loadArt(base+walk+'/'+i));art.attack=[0,1,2,3].map(i=>loadArt(base+attackAction+'/'+i));}
 refreshAvatar();
 const classInfo={
@@ -57,6 +57,20 @@ function mapBounds(data){
  return {x:Number(readField(b,'x','X'))||0,y:Number(readField(b,'y','Y'))||0,width:Number(readField(b,'width','Width'))||Number(readField(data,'width','Width'))||1800,height:Number(readField(b,'height','Height'))||Number(readField(data,'height','Height'))||540};
 }
 function mapPoint(x,y,bounds){return {x:(Number(x)-bounds.x)*world.width/bounds.width,y:(Number(y)-bounds.y)*H/bounds.height}}
+function loadMapLayer(mapId,layer,bounds){
+ return new Promise(resolve=>{
+  const image=new Image();image.decoding='async';
+  const query='?minX='+Math.floor(bounds.x)+'&minY='+Math.floor(bounds.y);
+  let versionIndex=0;const versions=['CMS/148','GMS/83'];
+  image.onload=()=>resolve({layer,image});
+  image.onerror=()=>{versionIndex++;if(versionIndex<versions.length)image.src='https://maplestory.io/api/'+versions[versionIndex]+'/map/'+mapId+'/render/layer/'+layer+'/0'+query;else resolve(null)};
+  image.src='https://maplestory.io/api/'+versions[0]+'/map/'+mapId+'/render/layer/'+layer+'/0'+query;
+ });
+}
+async function loadMapLayers(mapId,bounds){
+ const layers=await Promise.all(Array.from({length:16},(_,layer)=>loadMapLayer(mapId,layer,bounds)));
+ return layers.filter(Boolean).sort((a,b)=>a.layer-b.layer);
+}
 function footholdY(fh,x){const x1=Number(readField(fh,'x1','X1')),x2=Number(readField(fh,'x2','X2')),y1=Number(readField(fh,'y1','Y1')),y2=Number(readField(fh,'y2','Y2'));if(!Number.isFinite(x1+x2+y1+y2))return NaN;return x2===x1?y1:y1+(y2-y1)*(x-x1)/(x2-x1)}
 function buildTrainingPlatforms(){
  const specs=[
@@ -126,13 +140,28 @@ async function getMapSpawnPoints(mapId,map){
  mapPhysics.spawnPoint=spawnPoint;
  mapSpawnCache.set(mapId,{points,platforms,bounds,spawnPoint});return points;
 }
-function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,platformId:null,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,attackAnim:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
+function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,mapLoading:false,platformId:null,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,attackAnim:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
 function setMap(index){
  const map=mapStages[index]||mapStages[0];game.mapIndex=index;game.mapId=map.id;game.mapName=map.name;
- game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;game.onGround=true;game.platformId=null;world.camera=0;
- art.map=loadArt('map/'+map.id+'/render');ui('mapname').textContent=map.name;say('到达 '+map.name+'！');
+ game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;game.onGround=false;game.platformId=null;game.mapLoading=true;world.camera=0;
+ art.mapLayers=[];ui('mapname').textContent=map.name;say('到达 '+map.name+'！');
  const token=++mapLoadToken;mapPhysics={platforms:[],bounds:{x:0,y:0,width:world.width,height:H},spawnPoints:[]};game.monsters=[];
- getMapSpawnPoints(map.id,map).then(points=>{if(token!==mapLoadToken)return;game.monsters=createMonsters(map,points);const spawn=mapPhysics.spawnPoint;const spawnX=spawn?clamp(spawn.x,24,world.width-24):Math.min(world.width-80,Math.max(80,145));const supports=mapPhysics.platforms.filter(p=>spawnX>=p.x1&&spawnX<=p.x2);const support=supports.sort((a,b)=>Math.abs(a.yAt(spawnX)-(spawn?spawn.y:1e9))-Math.abs(b.yAt(spawnX)-(spawn?spawn.y:1e9)))[0]||mapPhysics.platforms.filter(p=>p.x2-p.x1>60).sort((a,b)=>b.yAt((b.x1+b.x2)/2)-a.yAt((a.x1+a.x2)/2))[0];game.x=spawnX;if(support){game.y=support.yAt(game.x);game.onGround=true;game.platformId=support.id}else{game.y=GROUND;game.onGround=true;game.platformId=null}}).catch(()=>{if(token!==mapLoadToken)return;game.monsters=[];game.x=145;game.y=GROUND;game.onGround=true;game.platformId=null});
+ getMapSpawnPoints(map.id,map).then(async points=>{
+  if(token!==mapLoadToken)return;
+  const bounds=mapPhysics.bounds;
+  const layers=await loadMapLayers(map.id,bounds);
+  if(token!==mapLoadToken)return;
+  art.mapLayers=layers;
+  game.monsters=createMonsters(map,points);
+  const spawn=mapPhysics.spawnPoint;
+  const spawnX=spawn?clamp(spawn.x,24,world.width-24):Math.min(world.width-80,Math.max(80,145));
+  const supports=mapPhysics.platforms.filter(p=>spawnX>=p.x1-3&&spawnX<=p.x2+3);
+  const support=supports.sort((a,b)=>Math.abs(a.yAt(spawnX)-(spawn?spawn.y:1e9))-Math.abs(b.yAt(spawnX)-(spawn?spawn.y:1e9)))[0];
+  game.x=spawnX;
+  if(support&&(!spawn||Math.abs(support.yAt(spawnX)-spawn.y)<48)){game.y=support.yAt(game.x);game.onGround=true;game.platformId=support.id}
+  else{game.y=spawn?spawn.y:GROUND;game.onGround=false;game.platformId=null}
+  game.vy=0;game.mapLoading=false;
+ }).catch(()=>{if(token!==mapLoadToken)return;game.monsters=[];art.mapLayers=[];game.mapLoading=false;say('地图数据加载失败，请稍后重试。')});
 }
 function persist(){try{localStorage.setItem(saveKey,JSON.stringify({level:game.level,exp:game.exp,nextExp:game.nextExp,hp:game.hp,maxHp:game.maxHp,mp:game.mp,maxMp:game.maxMp,atk:game.atk,def:game.def,gold:game.gold,kills:game.kills,classKey:game.classKey,branchIndex:game.branchIndex,jobName:game.jobName,skillName:game.skillName,mapIndex:game.mapIndex}))}catch(e){}}
 function restore(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){Object.assign(game,s);if(game.classKey){const c=classInfo[game.classKey];avatarItems=gear[game.classKey]+','+outfits;refreshAvatar(!!c.twoHanded,c.attackAction);game.skillRange=c.range;game.skillMult=c.mult+(game.branchIndex>=0?.4:0);const branch=game.branchIndex>=0?game.branchIndex:0,skills=c.branchSkills[branch];game.skillName=game.level>=120?skills[3]:game.level>=70?skills[2]:game.branchIndex>=0?skills[1]:skills[0];setMapForLevel(false);if(game.level>=30&&game.branchIndex===-1)showSecondJob()}else{setMap(0);if(game.level>=10)showFirstJob()}}}catch(e){}}
@@ -148,8 +177,12 @@ function updateUI(){
 function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
 function drawBackground(){
  ctx.fillStyle='#8fd3e8';ctx.fillRect(0,0,W,H);
- if(art.map.complete&&art.map.naturalWidth)ctx.drawImage(art.map,-world.camera,0,world.width,H)
- else{ctx.fillStyle='#416d87';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('正在载入 '+game.mapName+' …',W/2,H/2)}
+ if(art.mapLayers.length){
+  const bounds=mapPhysics.bounds;
+  ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
+  for(const entry of art.mapLayers){const image=entry.image;if(image.complete&&image.naturalWidth)ctx.drawImage(image,0,0,bounds.width,bounds.height,-world.camera,0,world.width,H)}
+  ctx.restore();
+ }else{ctx.fillStyle='#416d87';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('正在载入 '+game.mapName+' …',W/2,H/2)}
  // 只绘制原版地图背景。Footholds 仅用于物理碰撞，绝不绘制成自制台子。
 }
 function drawSprite(image,x,feetY,scale=0.72,flip=false){if(!image||!image.complete||!image.naturalWidth)return false;const w=image.naturalWidth*scale,h=image.naturalHeight*scale;ctx.save();if(flip){ctx.translate(x,0);ctx.scale(-1,1);ctx.drawImage(image,-w/2,feetY-h,w,h)}else ctx.drawImage(image,x-w/2,feetY-h,w,h);ctx.restore();return true}
@@ -201,7 +234,7 @@ function skill(){
  say(count?game.skillName+'！命中 '+count+' 只怪物。':game.skillName+'！但没有命中怪物。');persist();
 }
 function update(dt){
- if(game.modal)return;game.frame+=dt;game.attackCd=Math.max(0,game.attackCd-dt);game.attackAnim=Math.max(0,game.attackAnim-dt);game.skillCd=Math.max(0,game.skillCd-dt);game.invuln=Math.max(0,game.invuln-dt);game.messageTime=Math.max(0,game.messageTime-dt);
+ if(game.modal||game.mapLoading)return;game.frame+=dt;game.attackCd=Math.max(0,game.attackCd-dt);game.attackAnim=Math.max(0,game.attackAnim-dt);game.skillCd=Math.max(0,game.skillCd-dt);game.invuln=Math.max(0,game.invuln-dt);game.messageTime=Math.max(0,game.messageTime-dt);
  const dir=(keys.right?1:0)-(keys.left?1:0);game.vx=dir*220;if(dir)game.face=dir;
  game.x=clamp(game.x+game.vx*dt,25,Math.max(80,world.width-25));
  if(game.onGround){const support=mapPhysics.platforms.find(p=>game.x>=p.x1-1&&game.x<=p.x2+1&&Math.abs(p.yAt(game.x)-game.y)<5);if(support)game.platformId=support.id;else{game.onGround=false;game.platformId=null}}
