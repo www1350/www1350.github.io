@@ -12,6 +12,8 @@ const mobs={
  orangeMushroom:{id:1210102,name:'花蘑菇',level:8,hp:142,exp:15,atk:5,item:4000002},
  slime:{id:210100,name:'绿水灵',level:6,hp:50,exp:10,atk:5,item:4000016},
  stump:{id:130100,name:'木妖',level:5,hp:65,exp:10,atk:4,item:4000003},
+ darkStump:{id:1110101,name:'黑木妖',level:7,hp:100,exp:14,atk:5,item:4000003},
+ ribbonPig:{id:1210101,name:'飘飘猪',level:10,hp:172,exp:19,atk:8,item:4000021},
  greenMushroom:{id:1110100,name:'绿蘑菇',level:15,hp:250,exp:26,atk:8,item:4000004},
  octopus:{id:1120100,name:'三眼章鱼',level:12,hp:200,exp:23,atk:7,item:4000005},
  axeStump:{id:1130100,name:'斧木妖',level:17,hp:300,exp:32,atk:9,item:4000003},
@@ -30,8 +32,8 @@ const art={map:loadArt('map/104010000/render'),stand:null,walk:[],attack:[]};
 function refreshAvatar(twoHanded=false){const base='Character/2000/'+avatarItems+'/',stand=twoHanded?'stand2':'stand1',walk=twoHanded?'walk2':'walk1';art.stand=loadArt(base+stand+'/0');art.walk=[0,1,2,3].map(i=>loadArt(base+walk+'/'+i));art.attack=[0,1,2,3].map(i=>loadArt(base+'attack1/'+i))}
 refreshAvatar();
 const classInfo={
- warrior:{label:'战士',town:'勇士部落',field:102020300,fieldName:'西部岩山 IV',branch:['剑客','准骑士','枪战士'],third:['勇士','骑士','龙骑士'],fourth:['英雄','圣骑士','黑骑士'],skill:['强力攻击','群体攻击','斗气集中','葵花宝典'],branchSkills:[['强力攻击','群体攻击','斗气集中','葵花宝典'],['强力攻击','烈焰之剑','寒冰之剑','圣灵之剑'],['强力攻击','精准枪','龙之献祭','龙咆哮']],weapon:1302000,range:105,mult:2.3,maps:[102020300,102030000,102030100,102030400]},
- mage:{label:'魔法师',town:'魔法密林',field:101020000,fieldName:'大木林：接近风的地方',branch:['火毒巫师','冰雷巫师','牧师'],third:['火毒巫师','冰雷巫师','祭司'],fourth:['火毒魔导师','冰雷魔导师','主教'],skill:['魔法双击','火焰箭','冰冻术','魔法闪耀'],branchSkills:[['魔法双击','火焰箭','末日烈焰','火流星'],['魔法双击','冰冻术','落雷枪','冰河锁链'],['魔法双击','群体治愈','圣光','圣龙召唤']],weapon:1372000,range:250,mult:2.6,maps:[101020000,101030000,101010000,101030000]},
+ warrior:{label:'战士',town:'勇士部落',field:102020000,fieldName:'西部岩山 I',branch:['剑客','准骑士','枪战士'],third:['勇士','骑士','龙骑士'],fourth:['英雄','圣骑士','黑骑士'],skill:['强力攻击','群体攻击','斗气集中','葵花宝典'],branchSkills:[['强力攻击','群体攻击','斗气集中','葵花宝典'],['强力攻击','烈焰之剑','寒冰之剑','圣灵之剑'],['强力攻击','精准枪','龙之献祭','龙咆哮']],weapon:1302000,range:105,mult:2.3,maps:[102020000,102020300,102030100,102030400]},
+ mage:{label:'魔法师',town:'魔法密林',field:101020000,fieldName:'大木林：接近风的地方',branch:['火毒巫师','冰雷巫师','牧师'],third:['火毒魔法师','冰雷魔法师','祭司'],fourth:['火毒魔导师','冰雷魔导师','主教'],skill:['魔法双击','火焰箭','冰冻术','魔法闪耀'],branchSkills:[['魔法双击','火焰箭','末日烈焰','火流星'],['魔法双击','冰冻术','落雷枪','冰河锁链'],['魔法双击','群体治愈','圣光','圣龙召唤']],weapon:1372000,range:250,mult:2.6,maps:[101020000,101030000,101010000,101030000]},
  bowman:{label:'弓箭手',town:'射手村',field:100010000,fieldName:'射手村西部山丘',branch:['猎人','弩弓手'],third:['射手','游侠'],fourth:['神射手','箭神'],skill:['断魂箭','爆炸箭','烈火箭','暴风箭雨'],branchSkills:[['断魂箭','爆炸箭','烈火箭','暴风箭雨'],['断魂箭','穿透箭','升龙弩','神弩']],weapon:1452000,range:260,mult:2.5,twoHanded:true,maps:[100010000,100020000,100020000,100020000]},
  thief:{label:'飞侠',town:'废弃都市',field:103010000,fieldName:'废弃都市施工现场',branch:['刺客','侠客'],third:['无影人','独行客'],fourth:['隐士','侠盗'],skill:['双飞斩','诅咒术','影分身','三飞闪'],branchSkills:[['双飞斩','驱逐','影分身','三飞闪'],['双刀斩','回旋斩','落叶斩','暗杀']],weapon:1472000,range:250,mult:2.7,maps:[103010000,103010100,103020000,103030000]}
 };
@@ -98,9 +100,9 @@ function setMapForLevel(showMessage){
  let idx=0;if(game.level>=120)idx=4;else if(game.level>=70)idx=3;else if(game.level>=30)idx=2;else if(game.level>=10)idx=1;
  if(game.classKey){const c=classInfo[game.classKey],names=[c.town+'附近：'+c.fieldName,c.town+'二转练级场',c.town+'三转练级场',c.town+'四转练级场'];
   const classMobs={
-   warrior:[['wildBoar','darkAxeStump','lupin','axeStump'],['pig','wildBoar'],['ironHog'],['fireBoar']],
-   mage:[['slime'],['slime','greenMushroom'],['greenMushroom','slime'],['greenMushroom','slime']],
-   bowman:[['orangeMushroom'],['orangeMushroom','greenMushroom'],['greenMushroom','orangeMushroom'],['greenMushroom','orangeMushroom']],
+   warrior:[['redSnail','stump','axeStump'],['wildBoar','darkAxeStump','lupin','axeStump'],['ironHog'],['fireBoar']],
+   mage:[['slime','darkStump'],['slime','greenMushroom'],['greenMushroom','slime'],['greenMushroom','slime']],
+   bowman:[['shroom','blueSnail','redSnail','slime','pig','ribbonPig','orangeMushroom'],['orangeMushroom','greenMushroom'],['greenMushroom','orangeMushroom'],['greenMushroom','orangeMushroom']],
    thief:[['blueSnail','stump','orangeMushroom','octopus','greenMushroom'],['stump','orangeMushroom','octopus'],['pig','greenMushroom','octopus'],['greenMushroom','octopus']]
   }[game.classKey];
   for(let i=1;i<5;i++){mapStages[i].id=c.maps[i-1];mapStages[i].name=names[i-1];mapStages[i].mobs=classMobs[i-1]}
