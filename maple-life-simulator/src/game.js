@@ -161,7 +161,13 @@ async function getMapSpawnPoints(mapId,map){
  const mapData=readField(data,'map','Map')||data;
  const bounds=mapBounds(mapData);world.mapHeight=bounds.height*world.width/bounds.width;world.height=Math.max(H,world.mapHeight);
  const rawFootholds=readField(mapData,'footholds','Footholds')||{};
- const footholdValues=Array.isArray(rawFootholds)?rawFootholds:Object.entries(rawFootholds).map(([id,value])=>({id,...value}));
+ const flattenFootholds=(value,parentId=null)=>{
+  if(Array.isArray(value))return value.flatMap((entry,index)=>flattenFootholds(entry,readField(entry,'id','Id')??parentId??index));
+  if(!value||typeof value!=='object')return [];
+  if(readField(value,'x1','X1')!==undefined&&readField(value,'x2','X2')!==undefined)return [{...value,id:readField(value,'id','Id')??parentId}];
+  return Object.entries(value).flatMap(([key,entry])=>flattenFootholds(entry,key));
+ };
+ const footholdValues=flattenFootholds(rawFootholds);
  const platforms=footholdValues.map(fh=>{
   const id=Number(readField(fh,'id','Id')??fh.key),x1=Number(readField(fh,'x1','X1')),x2=Number(readField(fh,'x2','X2')),y1=Number(readField(fh,'y1','Y1')),y2=Number(readField(fh,'y2','Y2'));
   if(!Number.isFinite(x1+x2+y1+y2)||Math.abs(x2-x1)<2)return null;
@@ -170,10 +176,15 @@ async function getMapSpawnPoints(mapId,map){
  }).filter(Boolean);
  const byFh=new Map(platforms.map(p=>[p.id,p]));
  mapPhysics={platforms,bounds,spawnPoints:[],version:dataVersion};
- const rawMobs=readField(mapData,'mobs','Mobs','life','Life')||[];
- const mobList=(Array.isArray(rawMobs)?rawMobs:Object.values(rawMobs)).filter(item=>{
+ const asEntries=value=>Array.isArray(value)?value:(value&&typeof value==='object'?Object.values(value):[]);
+ const rawMobs=[...asEntries(readField(mapData,'mobs','Mobs')),...asEntries(readField(mapData,'life','Life'))];
+ const seenLife=new Set();
+ const mobList=rawMobs.filter(item=>{
   const type=String(readField(item,'type','Type')??'').toLowerCase();
-  return !type||type==='monster'||type==='mob'||type==='1';
+  if(type&&type!=='m'&&type!=='monster'&&type!=='mob'&&type!=='1')return false;
+  const id=readField(item,'id','Id','mobId','templateId'),position=readField(item,'position','Position')||{};
+  const x=readField(item,'x','X','positionX')??readField(position,'x','X'),y=readField(item,'y','Y','positionY')??readField(position,'y','Y');
+  const key=[id,x,y].join(':');if(seenLife.has(key))return false;seenLife.add(key);return true;
  });
  const rawPortals=readField(mapData,'portals','Portals')||[];
  const portalList=Array.isArray(rawPortals)?rawPortals:Object.values(rawPortals);
