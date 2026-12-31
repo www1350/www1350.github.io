@@ -27,13 +27,13 @@ Object.values(mobs).forEach(m=>{mobArt[m.id]=loadArt('mob/'+m.id+'/render/animat
 const gear={warrior:1302000,mage:1372000,bowman:1452000,thief:1472000},outfits='1040002,1060002,1072001,30000,20000';
 let avatarItems='1302000,'+outfits;
 const art={map:loadArt('map/104010000/render'),stand:null,walk:[],attack:[]};
-function refreshAvatar(){const base='Character/2000/'+avatarItems+'/';art.stand=loadArt(base+'stand1/0');art.walk=[0,1,2,3].map(i=>loadArt(base+'walk1/'+i));art.attack=[0,1,2,3].map(i=>loadArt(base+'attack1/'+i))}
+function refreshAvatar(){const base='Character/2000/'+avatarItems+'/',twoHanded=game&&game.classKey&&classInfo[game.classKey].twoHanded;const stand=twoHanded?'stand2':'stand1',walk=twoHanded?'walk2':'walk1';art.stand=loadArt(base+stand+'/0');art.walk=[0,1,2,3].map(i=>loadArt(base+walk+'/'+i));art.attack=[0,1,2,3].map(i=>loadArt(base+'attack1/'+i))}
 refreshAvatar();
 const classInfo={
- warrior:{label:'战士',town:'勇士部落',field:102020300,fieldName:'西部岩山 IV',branch:['剑客','准骑士','枪战士'],third:['勇士','骑士','龙骑士'],fourth:['英雄','圣骑士','黑骑士'],skill:['强力攻击','群体攻击','斗气集中','葵花宝典'],weapon:1302000,range:105,mult:2.3,maps:[102020300,102030000,102030100,102030400]},
- mage:{label:'魔法师',town:'魔法密林',field:101020000,fieldName:'大木林：接近风的地方',branch:['火毒巫师','冰雷巫师','牧师'],third:['火毒巫师','冰雷巫师','祭司'],fourth:['火毒魔导师','冰雷魔导师','主教'],skill:['魔法双击','火焰箭','冰冻术','魔法闪耀'],weapon:1372000,range:250,mult:2.6,maps:[101020000,101030000,101010000,101030000]},
- bowman:{label:'弓箭手',town:'射手村',field:100010000,fieldName:'射手村西部山丘',branch:['猎人','弩弓手'],third:['射手','游侠'],fourth:['神射手','箭神'],skill:['断魂箭','爆炸箭','烈火箭','暴风箭雨'],weapon:1452000,range:260,mult:2.5,maps:[100010000,100020000,100020000,100020000]},
- thief:{label:'飞侠',town:'废弃都市',field:103010000,fieldName:'废弃都市施工现场',branch:['刺客','侠客'],third:['无影人','独行客'],fourth:['隐士','侠盗'],skill:['双飞斩','诅咒术','影分身','三飞闪'],weapon:1472000,range:250,mult:2.7,maps:[103010000,103010100,103020000,103030000]}
+ warrior:{label:'战士',town:'勇士部落',field:102020300,fieldName:'西部岩山 IV',branch:['剑客','准骑士','枪战士'],third:['勇士','骑士','龙骑士'],fourth:['英雄','圣骑士','黑骑士'],skill:['强力攻击','群体攻击','斗气集中','葵花宝典'],branchSkills:[['强力攻击','群体攻击','斗气集中','葵花宝典'],['强力攻击','烈焰之剑','寒冰之剑','圣灵之剑'],['强力攻击','精准枪','龙之献祭','龙咆哮']],weapon:1302000,range:105,mult:2.3,maps:[102020300,102030000,102030100,102030400]},
+ mage:{label:'魔法师',town:'魔法密林',field:101020000,fieldName:'大木林：接近风的地方',branch:['火毒巫师','冰雷巫师','牧师'],third:['火毒巫师','冰雷巫师','祭司'],fourth:['火毒魔导师','冰雷魔导师','主教'],skill:['魔法双击','火焰箭','冰冻术','魔法闪耀'],branchSkills:[['魔法双击','火焰箭','末日烈焰','火流星'],['魔法双击','冰冻术','落雷枪','冰河锁链'],['魔法双击','群体治愈','圣光','圣龙召唤']],weapon:1372000,range:250,mult:2.6,maps:[101020000,101030000,101010000,101030000]},
+ bowman:{label:'弓箭手',town:'射手村',field:100010000,fieldName:'射手村西部山丘',branch:['猎人','弩弓手'],third:['射手','游侠'],fourth:['神射手','箭神'],skill:['断魂箭','爆炸箭','烈火箭','暴风箭雨'],branchSkills:[['断魂箭','爆炸箭','烈火箭','暴风箭雨'],['断魂箭','穿透箭','升龙弩','神弩']],weapon:1452000,range:260,mult:2.5,twoHanded:true,maps:[100010000,100020000,100020000,100020000]},
+ thief:{label:'飞侠',town:'废弃都市',field:103010000,fieldName:'废弃都市施工现场',branch:['刺客','侠客'],third:['无影人','独行客'],fourth:['隐士','侠盗'],skill:['双飞斩','诅咒术','影分身','三飞闪'],branchSkills:[['双飞斩','驱逐','影分身','三飞闪'],['双刀斩','回旋斩','落叶斩','暗杀']],weapon:1472000,range:250,mult:2.7,maps:[103010000,103010100,103020000,103030000]}
 };
 const mapStages=[
  {id:104010000,name:'明珠港郊外',mobs:['snail','blueSnail'],level:1},
@@ -58,7 +58,7 @@ function setMap(index){
  art.map=loadArt('map/'+map.id+'/render');ui('mapname').textContent=map.name;say('到达 '+map.name+'！');
 }
 function persist(){try{localStorage.setItem(saveKey,JSON.stringify({level:game.level,exp:game.exp,nextExp:game.nextExp,hp:game.hp,maxHp:game.maxHp,mp:game.mp,maxMp:game.maxMp,atk:game.atk,def:game.def,gold:game.gold,kills:game.kills,classKey:game.classKey,branchIndex:game.branchIndex,jobName:game.jobName,skillName:game.skillName,mapIndex:game.mapIndex}))}catch(e){}}
-function restore(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){Object.assign(game,s);if(game.classKey){const c=classInfo[game.classKey];avatarItems=gear[game.classKey]+','+outfits;refreshAvatar();game.skillRange=c.range;game.skillMult=c.mult+(game.branchIndex>=0?.4:0);game.skillName=game.level>=120?c.skill[3]:game.level>=70?c.skill[2]:game.branchIndex>=0?c.skill[1]:c.skill[0]}setMapForLevel(false)}}catch(e){}}
+function restore(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){Object.assign(game,s);if(game.classKey){const c=classInfo[game.classKey];avatarItems=gear[game.classKey]+','+outfits;refreshAvatar();game.skillRange=c.range;game.skillMult=c.mult+(game.branchIndex>=0?.4:0);const branch=game.branchIndex>=0?game.branchIndex:0,skills=c.branchSkills[branch];game.skillName=game.level>=120?skills[3]:game.level>=70?skills[2]:game.branchIndex>=0?skills[1]:skills[0]}setMapForLevel(false)}}catch(e){}}
 function say(t){game.message=t;game.messageTime=3;ui('message').textContent=t}
 function updateUI(){
  ui('level').textContent='Lv.'+game.level;ui('job').textContent=game.jobName;
@@ -83,15 +83,15 @@ function onLevelUp(){
  say('升级！现在 Lv.'+game.level);
  if(game.level===10&&!game.classKey)showFirstJob();
  else if(game.level===30&&game.classKey&&game.branchIndex===-1)showSecondJob();
- else if(game.level===70&&game.classKey){const c=classInfo[game.classKey];game.jobName=c.third[game.branchIndex]||c.third[0];game.skillName=c.skill[2];setMapForLevel(true);say('三转完成：'+game.jobName+'！解锁 '+game.skillName)}
- else if(game.level===120&&game.classKey){const c=classInfo[game.classKey];game.jobName=c.fourth[game.branchIndex]||c.fourth[0];game.skillName=c.skill[3];setMapForLevel(true);say('四转完成：'+game.jobName+'！解锁 '+game.skillName)}
+ else if(game.level===70&&game.classKey){const c=classInfo[game.classKey];game.jobName=c.third[game.branchIndex]||c.third[0];game.skillName=c.branchSkills[game.branchIndex][2];setMapForLevel(true);say('三转完成：'+game.jobName+'！解锁 '+game.skillName)}
+ else if(game.level===120&&game.classKey){const c=classInfo[game.classKey];game.jobName=c.fourth[game.branchIndex]||c.fourth[0];game.skillName=c.branchSkills[game.branchIndex][3];setMapForLevel(true);say('四转完成：'+game.jobName+'！解锁 '+game.skillName)}
 }
 function openModal(title,desc,choices){game.modal=true;ui('modal-title').textContent=title;ui('modal-desc').textContent=desc;const list=ui('modal-choices');list.innerHTML='';choices.forEach(choice=>{const b=document.createElement('button');b.className='job-choice';b.textContent=choice.label;b.addEventListener('click',choice.action);list.appendChild(b)});ui('job-modal').hidden=false}
 function closeModal(){game.modal=false;ui('job-modal').hidden=true}
 function showFirstJob(){openModal('第一次转职 · 选择职业','Lv.10 已达到。选择一条职业道路，之后的成长将沿着这条路线进行。',[{label:'战士 · 勇士部落',action:()=>chooseClass('warrior')},{label:'魔法师 · 魔法密林',action:()=>chooseClass('mage')},{label:'弓箭手 · 射手村',action:()=>chooseClass('bowman')},{label:'飞侠 · 废弃都市',action:()=>chooseClass('thief')}])}
-function chooseClass(key){const c=classInfo[key];game.classKey=key;game.branchIndex=-1;game.jobName=c.label;game.skillName=c.skill[0];game.skillMult=c.mult;game.skillRange=c.range;game.atk+=3;avatarItems=gear[key]+','+outfits;refreshAvatar();closeModal();setMapForLevel(true);say('转职成为'+c.label+'！前往'+c.town+'附近的练级场。');persist()}
+function chooseClass(key){const c=classInfo[key];game.classKey=key;game.branchIndex=-1;game.jobName=c.label;game.skillName=c.branchSkills[0][0];game.skillMult=c.mult;game.skillRange=c.range;game.atk+=3;avatarItems=gear[key]+','+outfits;refreshAvatar();closeModal();setMapForLevel(true);say('转职成为'+c.label+'！前往'+c.town+'附近的练级场。');persist()}
 function showSecondJob(){const c=classInfo[game.classKey];openModal('第二次转职 · 选择分支','选择专精方向。这个选择会决定三转和四转职业。',c.branch.map((name,index)=>({label:name,action:()=>chooseBranch(index)})))}
-function chooseBranch(index){const c=classInfo[game.classKey];game.branchIndex=index;game.jobName=c.branch[index];game.skillName=c.skill[1];game.atk+=4;game.skillMult=c.mult+.4;closeModal();setMapForLevel(true);say('二转完成：'+game.jobName+'！解锁 '+game.skillName);persist()}
+function chooseBranch(index){const c=classInfo[game.classKey];game.branchIndex=index;game.jobName=c.branch[index];game.skillName=c.branchSkills[index][1];game.atk+=4;game.skillMult=c.mult+.4;closeModal();setMapForLevel(true);say('二转完成：'+game.jobName+'！解锁 '+game.skillName);persist()}
 function setMapForLevel(showMessage){
  let idx=0;if(game.level>=120)idx=4;else if(game.level>=70)idx=3;else if(game.level>=30)idx=2;else if(game.level>=10)idx=1;
  if(game.classKey){const c=classInfo[game.classKey],names=[c.town+'附近：'+c.fieldName,c.town+'二转练级场',c.town+'三转练级场',c.town+'四转练级场'];
