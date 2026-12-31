@@ -8,7 +8,7 @@
 - 兼容回退：CMS 资源缺失时回退到 GMS 83 的经典客户端资源。
 - 地图：104000001（Right Around Lith Harbor / 明珠港附近），使用客户端地图渲染接口。
 - 初心者：使用客户端 Character 渲染接口，站立、行走和攻击分别加载动作帧。
-- 怪物：100100 蜗牛、100101 蓝蜗牛、210100 绿水灵，使用客户端动作渲染接口。
+- 怪物：100100 蜗牛、100101 蓝蜗牛，使用客户端动作渲染接口。掉落物：4000019 蜗牛壳、4000000 蓝蜗牛壳，使用原版物品图标。
 - Canvas 只负责把原版渲染结果放入游戏世界；不再手绘替代地图、角色和怪物。
 
 ## 资源接口
@@ -22,7 +22,8 @@
 - https://maplestory.io/api/CMS/148/Character/2000/0/stand1/0
 - https://maplestory.io/api/CMS/148/mob/100100/render/animated/stand
 - https://maplestory.io/api/CMS/148/mob/100101/render/animated/stand
-- https://maplestory.io/api/CMS/148/mob/210100/render/animated/stand
+- https://maplestory.io/api/CMS/148/item/4000019/icon
+- https://maplestory.io/api/CMS/148/item/4000000/icon
 
 ## 当前范围与后续
 
