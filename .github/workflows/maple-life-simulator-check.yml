@@ -1,0 +1,28 @@
+name: Maple Life Simulator Check
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "maple-life-simulator/**"
+      - ".github/workflows/maple-life-simulator-check.yml"
+  pull_request:
+    paths:
+      - "maple-life-simulator/**"
+      - ".github/workflows/maple-life-simulator-check.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check game JavaScript syntax
+        run: node --check maple-life-simulator/src/game.js
+      - name: Check required game entry points
+        run: |
+          test -s maple-life-simulator/index.html
+          test -s maple-life-simulator/src/styles.css
+          test -s maple-life-simulator/src/game.js
