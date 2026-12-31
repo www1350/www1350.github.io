@@ -13,6 +13,8 @@ const art={
  },
  snail:loadArt('mob/100100/render/animated/stand'),
  blueSnail:loadArt('mob/100101/render/animated/stand'),
+ snailShell:loadArt('item/4000019/icon'),
+ blueSnailShell:loadArt('item/4000000/icon')
 };
 let game;let mapApplied=false;
 function applyMapDimensions(){
