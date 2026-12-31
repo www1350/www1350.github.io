@@ -72,6 +72,30 @@ async function loadMapLayers(mapId,bounds){
  return layers.filter(Boolean).sort((a,b)=>a.layer-b.layer);
 }
 function footholdY(fh,x){const x1=Number(readField(fh,'x1','X1')),x2=Number(readField(fh,'x2','X2')),y1=Number(readField(fh,'y1','Y1')),y2=Number(readField(fh,'y2','Y2'));if(!Number.isFinite(x1+x2+y1+y2))return NaN;return x2===x1?y1:y1+(y2-y1)*(x-x1)/(x2-x1)}
+function findFootholdAt(x,referenceY,maxDelta=Infinity,footHalf=10){
+ let best=null;
+ for(const platform of mapPhysics.platforms){
+  if(x+footHalf<platform.x1||x-footHalf>platform.x2)continue;
+  const sampleX=clamp(x,platform.x1,platform.x2),y=platform.yAt(sampleX);
+  if(!Number.isFinite(y))continue;
+  const delta=y-referenceY;
+  if(delta< -4||delta>maxDelta)continue;
+  if(!best||delta<best.delta)best={platform,y,delta};
+ }
+ return best;
+}
+function recoverPlayerToMap(){
+ const spawn=mapPhysics.spawnPoint;
+ if(spawn){
+  const support=findFootholdAt(spawn.x,spawn.y,Math.max(64,H*.18),12);
+  game.x=spawn.x;game.y=support?support.y:spawn.y;game.platformId=support?support.platform.id:null;game.onGround=!!support;
+ }else{
+  const floor=mapPhysics.platforms.slice().sort((a,b)=>b.x2-b.x1-(a.x2-a.x1))[0];
+  if(floor){game.x=clamp(game.x,floor.x1,floor.x2);game.y=floor.yAt(game.x);game.platformId=floor.id;game.onGround=true}
+  else{game.x=145;game.y=GROUND;game.platformId=null;game.onGround=true}
+ }
+ game.vx=0;game.vy=0;
+}
 function buildTrainingPlatforms(){
  const specs=[
   {id:0,x1:0,x2:world.width,y:GROUND},
@@ -180,7 +204,8 @@ function drawBackground(){
  if(art.mapLayers.length){
   const bounds=mapPhysics.bounds;
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
-  for(const entry of art.mapLayers){const image=entry.image;if(image.complete&&image.naturalWidth)ctx.drawImage(image,0,0,bounds.width,bounds.height,-world.camera,0,world.width,H)}
+  const scaleX=world.width/bounds.width,scaleY=H/bounds.height;
+  for(const entry of art.mapLayers){const image=entry.image;if(image.complete&&image.naturalWidth)ctx.drawImage(image,-world.camera,0,image.naturalWidth*scaleX,image.naturalHeight*scaleY)}
   ctx.restore();
  }else{ctx.fillStyle='#416d87';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('正在载入 '+game.mapName+' …',W/2,H/2)}
  // 只绘制原版地图背景。Footholds 仅用于物理碰撞，绝不绘制成自制台子。
@@ -236,14 +261,30 @@ function skill(){
 function update(dt){
  if(game.modal||game.mapLoading)return;game.frame+=dt;game.attackCd=Math.max(0,game.attackCd-dt);game.attackAnim=Math.max(0,game.attackAnim-dt);game.skillCd=Math.max(0,game.skillCd-dt);game.invuln=Math.max(0,game.invuln-dt);game.messageTime=Math.max(0,game.messageTime-dt);
  const dir=(keys.right?1:0)-(keys.left?1:0);game.vx=dir*220;if(dir)game.face=dir;
+ const previousX=game.x,previousY=game.y;
  game.x=clamp(game.x+game.vx*dt,25,Math.max(80,world.width-25));
- if(game.onGround){const support=mapPhysics.platforms.find(p=>game.x>=p.x1-1&&game.x<=p.x2+1&&Math.abs(p.yAt(game.x)-game.y)<5);if(support)game.platformId=support.id;else{game.onGround=false;game.platformId=null}}
+ if(game.onGround){
+  const sameLevel=findFootholdAt(game.x,game.y,8,12);
+  const stepLimit=Math.max(28,48*H/Math.max(1,mapPhysics.bounds.height));
+  const stepDown=sameLevel?null:findFootholdAt(game.x,game.y,stepLimit,12);
+  const support=sameLevel||stepDown;
+  if(support){game.y=support.y;game.platformId=support.platform.id;game.vy=0}
+  else{game.onGround=false;game.platformId=null}
+ }
  if((keys.jump||keys.up)&&game.onGround){game.vy=-430;game.onGround=false;game.platformId=null}
- const previousY=game.y;game.vy+=1000*dt;game.y+=game.vy*dt;
- if(game.vy>=0){let landing=null;for(const p of mapPhysics.platforms){if(game.x<p.x1||game.x>p.x2)continue;const py=p.yAt(game.x);if(previousY<=py+2&&game.y>=py-2&&(!landing||py<landing.y))landing={platform:p,y:py}}if(landing){game.y=landing.y;game.vy=0;game.onGround=true;game.platformId=landing.platform.id}}
- if((!mapPhysics.platforms.length||game.y>H-24||!Number.isFinite(game.y))&&game.y>=GROUND){game.y=GROUND;game.vy=0;game.onGround=true;game.platformId=null}
+ const fallFromY=game.y;game.vy+=1000*dt;game.y+=game.vy*dt;
+ if(game.vy>=0){
+  let landing=null;
+  for(const p of mapPhysics.platforms){
+   if(game.x+12<p.x1||game.x-12>p.x2)continue;
+   const sampleX=clamp(game.x,p.x1,p.x2),py=p.yAt(sampleX);
+   if(fallFromY<=py+3&&game.y>=py-3&&(!landing||py<landing.y))landing={platform:p,y:py};
+  }
+  if(landing){game.y=landing.y;game.vy=0;game.onGround=true;game.platformId=landing.platform.id}
+ }
+ if(!Number.isFinite(game.y)||game.y>H+90)recoverPlayerToMap();
  if(pendingAttack){attack();pendingAttack=false}if(pendingSkill){skill();pendingSkill=false}if(game.modal){updateUI();return}
- for(const m of game.monsters){if(!m.alive){m.respawn-=dt;if(m.respawn<=0){m.alive=true;m.hp=m.max;m.x=m.homeX;m.y=m.homeY;m.dir=m.homeX>world.width/2?-1:1;m.cd=0}continue}m.cd=Math.max(0,m.cd-dt);m.x+=m.dir*12*dt;if(m.x<=m.minX){m.x=m.minX;m.dir=1}else if(m.x>=m.maxX){m.x=m.maxX;m.dir=-1}if(m.platformId!==null){const p=mapPhysics.platforms.find(p=>p.id===m.platformId);if(p)m.y=p.yAt(m.x)}if(Math.abs(game.x-m.x)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}
+ for(const m of game.monsters){if(!m.alive){m.respawn-=dt;if(m.respawn<=0){m.alive=true;m.hp=m.max;m.x=m.homeX;m.y=m.homeY;m.dir=m.homeX>world.width/2?-1:1;m.cd=0}continue}m.cd=Math.max(0,m.cd-dt);m.x+=m.dir*12*dt;if(m.x<=m.minX){m.x=m.minX;m.dir=1}else if(m.x>=m.maxX){m.x=m.maxX;m.dir=-1}if(m.platformId!==null){const p=mapPhysics.platforms.find(p=>p.id===m.platformId);if(p){const left=Math.max(m.minX,p.x1+8),right=Math.min(m.maxX,p.x2-8);if(right>=left){m.x=clamp(m.x,left,right);if(m.x===left)m.dir=1;else if(m.x===right)m.dir=-1;m.y=p.yAt(m.x)}else{m.x=m.homeX;m.y=m.homeY;m.dir=-m.dir}}}if(Math.abs(game.x-m.x)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}
  for(const d of game.drops){if(!d.got&&Math.abs(d.x-game.x)<35){d.got=true;game.gold+=3;say('拾取掉落物，金币 +3');persist()}}game.drops=game.drops.filter(d=>!d.got);
  world.camera=clamp(game.x-W*.43,0,Math.max(0,world.width-W));updateUI();
 }
