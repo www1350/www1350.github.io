@@ -73,6 +73,18 @@ function loadMapLayer(mapId,layer,bounds,preferredVersion='CMS/148'){
  });
 }
 async function loadMapLayers(mapId,bounds,preferredVersion='CMS/148'){
+ const versions=[preferredVersion,...['CMS/148','GMS/83'].filter(v=>v!==preferredVersion)];
+ for(const version of versions){
+  const image=await new Promise(resolve=>{
+   const img=new Image();img.decoding='async';let settled=false;
+   const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value)};
+   const timer=setTimeout(()=>finish(null),9000);
+   img.onload=()=>finish(img);img.onerror=()=>finish(null);
+   img.src='https://maplestory.io/api/'+version+'/map/'+mapId+'/render?showLife=false&showPortals=false&showBackgrounds=true';
+  });
+  if(image&&image.naturalWidth&&image.naturalHeight)return [{layer:0,image,fullMap:true}];
+ }
+ // Whole-map render unavailable: retain layer renderer as a secondary compatibility path.
  const layers=await Promise.all(Array.from({length:16},(_,layer)=>loadMapLayer(mapId,layer,bounds,preferredVersion)));
  return layers.filter(Boolean).sort((a,b)=>a.layer-b.layer);
 }
@@ -140,7 +152,7 @@ function createMonsters(map,spawnPoints=null){
 }
 const mapSpawnCache=new Map();let mapLoadToken=0;
 async function getMapSpawnPoints(mapId,map){
- if(mapSpawnCache.has(mapId)){const cached=mapSpawnCache.get(mapId);mapPhysics={platforms:cached.platforms,bounds:cached.bounds,spawnPoints:cached.points,spawnPoint:cached.spawnPoint||null,version:cached.version||'CMS/148'};world.height=Math.max(H,cached.bounds.height*world.width/cached.bounds.width+180);return cached.points;}
+ if(mapSpawnCache.has(mapId)){const cached=mapSpawnCache.get(mapId);mapPhysics={platforms:cached.platforms,bounds:cached.bounds,spawnPoints:cached.points,spawnPoint:cached.spawnPoint||null,version:cached.version||'CMS/148'};world.mapHeight=cached.bounds.height*world.width/cached.bounds.width;world.height=Math.max(H,world.mapHeight);return cached.points;}
  let data=null,dataVersion='CMS/148';
  for(const version of ['CMS/148','GMS/83']){try{const response=await fetch('https://maplestory.io/api/'+version+'/map/'+mapId,{mode:'cors'});if(response.ok){data=await response.json();dataVersion=version;break}}catch(e){}}
  if(!data){
@@ -149,7 +161,7 @@ async function getMapSpawnPoints(mapId,map){
   return [];
  }
  const mapData=readField(data,'map','Map')||data;
- const bounds=mapBounds(mapData);world.height=Math.max(H,bounds.height*world.width/bounds.width+180);
+ const bounds=mapBounds(mapData);world.mapHeight=bounds.height*world.width/bounds.width;world.height=Math.max(H,world.mapHeight);
  const rawFootholds=readField(mapData,'footholds','Footholds')||{};
  const footholdValues=Array.isArray(rawFootholds)?rawFootholds:Object.entries(rawFootholds).map(([id,value])=>({id,...value}));
  const platforms=footholdValues.map(fh=>{
@@ -247,7 +259,7 @@ function drawSprite(image,x,feetY,scale=0.72,flip=false){if(!image||!image.compl
 function drawPlayer(){const ready=image=>!!(image&&image.complete&&image.naturalWidth>0);const moving=Math.abs(game.vx)>5;let image;if(game.skillAnim>0){const progress=1-game.skillAnim/.42,index=Math.min(art.skill.length-1,Math.floor(progress*art.skill.length));image=art.skill[index];if(!ready(image))image=art.skill.find(ready)}else if(game.attackAnim>0){const progress=1-game.attackAnim/.42;const index=Math.min(art.attack.length-1,Math.floor(progress*art.attack.length));image=art.attack[index];if(!ready(image))image=art.attack.find(ready)}else image=moving?art.walk[Math.floor(game.frame*10)%art.walk.length]:art.stand;if(!ready(image))image=ready(art.stand)?art.stand:(art.walk.find(ready)||null);if(!drawSprite(image,game.x-world.camera,game.y-world.cameraY,0.72,game.face>0)){const x=game.x-world.camera,screenY=game.y-world.cameraY;ctx.fillStyle='#315cba';ctx.fillRect(x-10,screenY-38,20,28);ctx.fillStyle='#f1c6a0';ctx.beginPath();ctx.arc(x,screenY-46,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('初心者',x,screenY-60)}}
 function drawMonster(m){
  if(!m.alive)return;
- const image=mobArt[mobs[m.type].id],x=m.x-world.camera,screenY=m.y-world.cameraY;
+ const definition=mobs[m.type];if(!definition)return;const image=mobArt[definition.id],x=m.x-world.camera,screenY=m.y-world.cameraY;
  const drawn=drawSprite(image,x,screenY,0.72,m.dir<0);
  const h=drawn&&image.naturalHeight?image.naturalHeight*0.72:48;
  // 怪物图片请求失败时也必须有可见占位，避免“有怪物数据但画面完全空白”。
