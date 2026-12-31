@@ -121,12 +121,12 @@ function createMonsters(map,spawnPoints=null){
 }
 const mapSpawnCache=new Map();let mapLoadToken=0;
 async function getMapSpawnPoints(mapId,map){
- if(mapSpawnCache.has(mapId)){const cached=mapSpawnCache.get(mapId);mapPhysics={platforms:cached.platforms,bounds:cached.bounds,spawnPoints:cached.points,spawnPoint:cached.spawnPoint||null};world.height=Math.max(H,cached.bounds.height*world.width/cached.bounds.width);return cached.points;}
+ if(mapSpawnCache.has(mapId)){const cached=mapSpawnCache.get(mapId);mapPhysics={platforms:cached.platforms,bounds:cached.bounds,spawnPoints:cached.points,spawnPoint:cached.spawnPoint||null};world.height=Math.max(H,cached.bounds.height*world.width/cached.bounds.width+180);return cached.points;}
  let data=null;
  for(const version of ['CMS/148','GMS/83']){try{const response=await fetch('https://maplestory.io/api/'+version+'/map/'+mapId,{mode:'cors'});if(response.ok){data=await response.json();break}}catch(e){}}
  if(!data)return [];
  const mapData=readField(data,'map','Map')||data;
- const bounds=mapBounds(mapData);world.height=Math.max(H,bounds.height*world.width/bounds.width);
+ const bounds=mapBounds(mapData);world.height=Math.max(H,bounds.height*world.width/bounds.width+180);
  const rawFootholds=readField(mapData,'footholds','Footholds')||{};
  const footholdValues=Array.isArray(rawFootholds)?rawFootholds:Object.entries(rawFootholds).map(([id,value])=>({id,...value}));
  const platforms=footholdValues.map(fh=>{
