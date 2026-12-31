@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
 const W=960,H=540,GROUND=444,world={width:1800,camera:0};
-const keys={left:false,right:false,jump:false};const ui=id=>document.getElementById(id),saveKey='maple-field-save-v2';
+const keys={left:false,right:false,up:false,down:false,jump:false};const ui=id=>document.getElementById(id),saveKey='maple-field-save-v2';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function loadArt(path){const image=new Image();image.decoding='async';image.onerror=()=>{if(!image.dataset.fallback){image.dataset.fallback='1';image.src='https://maplestory.io/api/GMS/83/'+path}};image.src='https://maplestory.io/api/CMS/148/'+path;return image}
 const mobs={
@@ -70,7 +70,7 @@ function updateUI(){
 }
 function drawBackground(){
  ctx.fillStyle='#8fd3e8';ctx.fillRect(0,0,W,H);
- if(art.map.complete&&art.map.naturalWidth){const scale=Math.max(world.width/art.map.naturalWidth,H/art.map.naturalHeight),dw=art.map.naturalWidth*scale,dh=art.map.naturalHeight*scale;ctx.drawImage(art.map,-world.camera,H-dh,dw,dh)}
+ if(art.map.complete&&art.map.naturalWidth)ctx.drawImage(art.map,-world.camera,0,world.width,H)
  else{ctx.fillStyle='#416d87';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('正在载入 '+game.mapName+' …',W/2,H/2)}
 }
 function drawSprite(image,x,y,w,h,flip=false){if(!image||!image.complete||!image.naturalWidth)return false;ctx.save();if(flip){ctx.translate(x,y);ctx.scale(-1,1);ctx.drawImage(image,-w/2,-h,w,h)}else ctx.drawImage(image,x-w/2,y-h,w,h);ctx.restore();return true}
@@ -122,7 +122,7 @@ function skill(){
 function update(dt){
  if(game.modal)return;game.frame+=dt;game.attackCd=Math.max(0,game.attackCd-dt);game.skillCd=Math.max(0,game.skillCd-dt);game.invuln=Math.max(0,game.invuln-dt);game.messageTime=Math.max(0,game.messageTime-dt);
  const dir=(keys.right?1:0)-(keys.left?1:0);game.vx=dir*220;if(dir)game.face=dir;
- if(keys.jump&&game.onGround){game.vy=-430;game.onGround=false}game.vy+=1000*dt;game.y+=game.vy*dt;if(game.y>=GROUND){game.y=GROUND;game.vy=0;game.onGround=true}
+ if((keys.jump||keys.up)&&game.onGround){game.vy=-430;game.onGround=false}game.vy+=1000*dt;game.y+=game.vy*dt;if(game.y>=GROUND){game.y=GROUND;game.vy=0;game.onGround=true}
  game.x=clamp(game.x+game.vx*dt,45,Math.max(80,world.width-55));
  if(pendingAttack){attack();pendingAttack=false}if(pendingSkill){skill();pendingSkill=false}if(game.modal){updateUI();return}
  for(const m of game.monsters){if(!m.alive){m.respawn-=dt;if(m.respawn<=0){m.alive=true;m.hp=m.max;m.x=m.homeX;m.cd=0}continue}m.cd=Math.max(0,m.cd-dt);const dx=game.x-m.x;if(Math.abs(dx)<190){m.dir=Math.sign(dx)||m.dir;m.x+=m.dir*28*dt;if(Math.abs(dx)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}else{m.x+=m.dir*15*dt;if(m.x<240||m.x>world.width-100)m.dir*=-1}}
@@ -132,13 +132,13 @@ function update(dt){
 let pendingAttack=false,pendingSkill=false;
 function bindControls(){
  document.querySelectorAll('[data-key]').forEach(button=>{const key=button.dataset.key;
-  button.addEventListener('pointerdown',e=>{e.preventDefault();if(button.setPointerCapture)button.setPointerCapture(e.pointerId);button.classList.add('active');if(key==='attack')pendingAttack=true;else if(key==='skill')pendingSkill=true;else if(key==='jump'||key==='up')keys.jump=true;else if(key==='left'||key==='right'||key==='down')keys[key]=true});
-  const release=e=>{e.preventDefault();button.classList.remove('active');if(key==='jump'||key==='up')keys.jump=false;else if(key==='left'||key==='right'||key==='down')keys[key]=false};
+  button.addEventListener('pointerdown',e=>{e.preventDefault();if(button.setPointerCapture)button.setPointerCapture(e.pointerId);button.classList.add('active');if(key==='attack')pendingAttack=true;else if(key==='skill')pendingSkill=true;else keys[key]=true});
+  const release=e=>{e.preventDefault();button.classList.remove('active');keys[key]=false};
   button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
  });
  window.addEventListener('keydown',e=>{if(['ArrowLeft','a','A'].includes(e.key)){keys.left=true;e.preventDefault()}if(['ArrowRight','d','D'].includes(e.key)){keys.right=true;e.preventDefault()}if(['ArrowUp','w','W',' '].includes(e.key)){keys.jump=true;e.preventDefault()}if(['z','Z','j','J','Enter'].includes(e.key)){if(!e.repeat)pendingAttack=true}if(['x','X','k','K'].includes(e.key)){if(!e.repeat)pendingSkill=true}});
  window.addEventListener('keyup',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=false;if(['ArrowRight','d','D'].includes(e.key))keys.right=false;if(['ArrowUp','w','W',' '].includes(e.key))keys.jump=false});
- window.addEventListener('blur',()=>{keys.left=keys.right=keys.jump=false});
+ window.addEventListener('blur',()=>{keys.left=keys.right=keys.up=keys.down=keys.jump=false});
 }
 ui('reset').addEventListener('click',()=>{if(confirm('确定重新开始？当前角色进度会重置。')){localStorage.removeItem(saveKey);game=fresh();avatarItems='1302000,'+outfits;refreshAvatar();setMap(0);updateUI();say('新的冒险开始了！')}});
 function loop(t){const dt=Math.min(.04,(t-(loop.last||t))/1000||0);loop.last=t;update(dt);frame();requestAnimationFrame(loop)}
