@@ -13,3 +13,15 @@
 @media(min-width:600px){.controls{justify-content:space-between;max-width:570px;margin:12px auto 0;width:100%}.dpad{transform:scale(1.05);transform-origin:left center}}
 @media(max-width:380px){.dpad{width:124px;grid-template-columns:repeat(3,36px);grid-template-rows:repeat(3,34px)}.actions{gap:5px}.actions button{width:48px;height:48px;font-size:10px}.actions .skill{width:43px;height:43px}.actions .attack{width:58px;height:58px}}
 @media(max-height:680px){.controls{min-height:105px}.dpad{height:105px;grid-template-rows:repeat(3,32px)}.actions .attack{height:56px;width:56px}}
+
+/* Job advancement window */
+.job-modal[hidden]{display:none!important}
+.job-modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:18px;background:#081726b8;backdrop-filter:blur(3px)}
+.job-panel{width:min(100%,430px);padding:22px 20px 20px;border:3px solid #a8c4d2;border-radius:9px;background:linear-gradient(160deg,#f8f0d8,#e7dfc5);color:#40566a;box-shadow:0 9px 0 #142b43,0 18px 45px #0008;text-align:center}
+.job-kicker{font-size:9px;font-weight:900;letter-spacing:2px;color:#9b7544}
+.job-panel h2{font-size:21px;margin:8px 0;color:#3b5872}
+.job-panel p{font-size:12px;line-height:1.6;margin:0 0 15px;color:#697b82}
+.job-choices{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.job-choice{min-height:48px;padding:8px;border:2px solid #a4b9c4;border-radius:7px;background:linear-gradient(#6c96b7,#3d6689);color:white;font-weight:900;font-size:13px;text-shadow:0 1px #23415d;box-shadow:0 3px #29465f}
+.job-choice:active{transform:translateY(2px);box-shadow:0 1px #29465f}
+@media(max-width:380px){.job-panel{padding:18px 14px}.job-panel h2{font-size:18px}.job-choice{font-size:12px}}
