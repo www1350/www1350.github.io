@@ -6,7 +6,7 @@
 
 - 优先：MapleStory.IO CMS 148 资源接口。
 - 回退：资源缺失时尝试 GMS 83 经典客户端接口。
-- 地图：明珠港郊外 `104010000`；职业阶段加载对应金银岛经典地图。
+- 地图：明珠港郊外 `104000100`；职业阶段加载对应金银岛经典地图。
 - 角色：客户端 Character 渲染接口，加载站立、行走、攻击动作帧；按职业切换木剑、短杖、弓、拳套外观。
 - 怪物：按地图加载蜗牛、蓝蜗牛、红蜗牛、蘑菇、绿水灵、木妖、野猪、铁甲猪、火野猪等客户端动作资源。
 - 掉落物：使用对应客户端物品图标。
@@ -14,7 +14,7 @@
 
 ## 示例资源接口
 
-- `https://maplestory.io/api/CMS/148/map/104010000/render`
+- `https://maplestory.io/api/CMS/148/map/104000100/render`
 - `https://maplestory.io/api/CMS/148/Character/2000/1302000,1040002,1060002,1072001,30000,20000/stand1/0`
 - `https://maplestory.io/api/CMS/148/mob/100100/render/animated/stand`
 - `https://maplestory.io/api/CMS/148/mob/100101/render/animated/stand`
