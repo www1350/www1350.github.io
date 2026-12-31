@@ -1,25 +1,54 @@
-(()=>{
-const $=id=>document.getElementById(id);
-const S={stage:"home",job:"初心者",level:1,hp:30,maxHp:30,atk:5,def:1,luck:0,gold:50,exp:0,wins:0,talent:"",gear:"旧木剑"};
-const talents=[["天生神力","攻击力永久 +2",s=>s.atk+=2],["幸运儿","幸运 +3，战利品更丰厚",s=>s.luck+=3],["身强体壮","生命上限 +12",s=>{s.maxHp+=12;s.hp+=12}],["小财迷","初始金币 +80",s=>s.gold+=80]];
-const jobs={战士:[4,9,1],法师:[5,3,0],弓箭手:[4,5,0],飞侠:[4,5,1]};
-const monsters=[["绿水灵",5,12],["蓝蜗牛",7,16],["红蜗牛",10,20],["刺蘑菇",13,26]];
-const save=()=>localStorage.setItem("maple-life-v1",JSON.stringify(S));
-const toast=m=>{let t=$("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1600)};
-function stats(){$("stats").innerHTML=[["等级 · 职业",`Lv.${S.level} ${S.job}`],["生命",`❤ ${S.hp}/${S.maxHp}`],["金币",`✦ ${S.gold}`]].map(x=>`<div class="stat"><small>${x[0]}</small><strong>${x[1]}</strong></div>`).join("");const badge=$("scene-level");if(badge)badge.textContent=`${S.job} Lv.${S.level}`;}
-function scene(s){$("location").textContent=s}
-function show(ch,t,story,opts){$("chapter").textContent=ch;$("title").textContent=t;$("story").textContent=story;$("choices").innerHTML="";opts.forEach((o,i)=>{let b=document.createElement("button");b.className="choice "+(i===0?"primary":"secondary");b.innerHTML=`<span>${o.label}</span><span>→</span>`;b.onclick=o.go;$("choices").appendChild(b)});stats();save()}
-function begin(){Object.assign(S,{stage:"talent",job:"初心者",level:1,hp:30,maxHp:30,atk:5,def:1,luck:0,gold:50,exp:0,wins:0,gear:"旧木剑"});let t=talents[Math.floor(Math.random()*talents.length)];S.talent=t[0];t[2](S);scene("明珠港 · 命运已经开始");show("第一章 · 出生天赋",`你拥有「${t[0]}」`,`${t[1]}。这份天赋会陪伴你走过接下来的旅程。`,[{label:"收下天赋，出发！",go:teen}])}
-function teen(){S.stage="job";show("第二章 · 少年时代","选择你的职业","你已经到了决定人生方向的年纪。想成为哪一种冒险者？",Object.keys(jobs).map(j=>({label:j,go:()=>job(j)})))}
-function job(j){S.job=j;let a=jobs[j];S.atk+=a[0];S.maxHp+=a[1];S.hp=S.maxHp;S.def+=a[2];S.stage="trial";scene("勇士之村 · 职业试炼");show("第三章 · 职业试炼",`你成为了${j}！`,"教官交给你第一项任务：击败训练场里的怪物。攻击、防御与生命都已提升。",[{label:"进入训练场",go:battle}])}
-function battle(){S.stage="battle";let m=monsters[Math.min(3,Math.floor(Math.random()*Math.min(4,1+S.wins)))];let hit=Math.max(1,m[1]-S.def-Math.floor(Math.random()*3));let crit=Math.random()<.1+S.luck*.02;let dealt=S.atk+(crit?Math.ceil(S.atk*.8):0);S.hp=Math.max(0,S.hp-hit);let win=S.hp>0;if(win){S.wins++;let loot=m[2]+Math.floor(Math.random()*15)+S.luck*2;S.gold+=loot;S.exp+=15;if(S.exp>=30){S.exp-=30;S.level++;S.atk++;S.maxHp+=5;S.hp=Math.min(S.maxHp,S.hp+10)}}scene(`射手村附近 · 遭遇 ${m[0]}`);show("第四章 · 冒险战斗",win?`击败了${m[0]}！`:"你受伤倒下了……",win?`你造成 ${dealt} 点伤害，受到 ${hit} 点伤害，获得金币与经验。${crit?"打出了幸运一击！":""}`:"这次冒险暂时结束，下一次也许会有更好的开局。",[{label:win?"继续冒险":"查看人生结局",go:win?event:ending}])}
-const events=[["遇见受伤的绿水灵","一只绿水灵挡住去路，它看起来并没有恶意。",["上前帮助它","绕路离开"],c=>{if(!c){S.hp=Math.min(S.maxHp,S.hp+8);S.luck++;return"绿水灵送给你一瓶药水，生命恢复，幸运 +1。"}S.exp+=5;return"你绕开了它，平安抵达下一个路口。"}],["林中发现旧宝箱","树根旁露出一个落满灰尘的木箱，里面似乎有东西。",["打开宝箱","谨慎离开"],c=>{if(!c){let n=30+Math.floor(Math.random()*35)+S.luck*3;S.gold+=n;return`宝箱里有 ${n} 金币！`}S.hp=Math.min(S.maxHp,S.hp+3);return"你休息片刻，恢复了少量生命。"}],["路边的旅行商人","商人正在收购旧装备，也愿意给你一些冒险建议。",["请教战斗技巧","买药水（15金币）"],c=>{if(!c){S.atk++;return"商人指点了你几招，攻击力永久 +1。"}if(S.gold>=15){S.gold-=15;S.hp=Math.min(S.maxHp,S.hp+15);return"喝下药水，恢复 15 点生命。"}return"金币不够，商人摇摇头离开了。"}]];
-function event(){if(S.wins>=3){shop();return}let e=events[Math.floor(Math.random()*events.length)];show("第五章 · 岔路口",e[0],e[1],[{label:e[2][0],go:()=>resolve(e,0)},{label:e[2][1],go:()=>resolve(e,1)}])}
-function resolve(e,c){toast(e[3](c));if(S.hp<=0)ending();else battle()}
-function shop(){S.stage="shop";show("第六章 · 装备补给","战利品商店","最后的挑战即将到来。用一路收集的金币强化自己。",[{label:"钢铁短剑（40金，攻击 +3）",go:()=>buy(40,()=>S.atk+=3,"钢铁短剑")},{label:"轻便护甲（35金，防御 +2）",go:()=>buy(35,()=>S.def+=2,"轻便护甲")},{label:"不买了，直接结算",go:ending}])}
-function buy(n,fn,item){if(S.gold<n){toast("金币不够！");return}S.gold-=n;fn();S.gear=item;toast(`获得 ${item}`);ending()}
-function ending(){S.stage="end";let score=S.level*12+S.atk*5+S.def*4+S.wins*10+S.luck*3+S.gold/5;let rank=score>=120?"岛上风云人物":score>=85?"可靠的冒险者":"初出茅庐";scene("冒险岛 · 本次人生结算");show("终章 · 人生结算",`${rank} · ${S.job}`,`你成为了${rank}。等级 Lv.${S.level}，击败怪物 ${S.wins} 次，最终携带 ${S.gold} 金币，装备：${S.gear}。这段人生暂告一段落。`,[{label:"再开一局（随机新天赋）",go:begin},{label:"分享我的人生",go:share}])}
-function share(){let text=`我在《冒险岛人生模拟器》成为了${S.job}，等级 Lv.${S.level}，击败怪物 ${S.wins} 次，获得${S.gear}！来看看你能创造怎样的人生。`;if(navigator.share)navigator.share({title:"我的冒险岛人生",text}).catch(()=>{});else if(navigator.clipboard){navigator.clipboard.writeText(text);toast("分享文案已复制")}else toast(text)}
-$("sound").onclick=()=>toast("音效将在后续版本加入");
-show("序章 · 命运的骰子","欢迎来到冒险岛","随机天赋、职业成长、野外战斗与人生结局，开启你的第一段冒险吧！",[{label:"开始新人生",go:begin}]);
+(()=>{'use strict';
+const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+const W=960,H=540,world={width:1800,camera:0},keys={left:false,right:false,jump:false,attack:false};
+const ui=id=>document.getElementById(id);const saveKey='maple-field-save-v1';
+let game;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function fresh(){return {x:145,y:380,vx:0,vy:0,onGround:false,face:1,hp:50,maxHp:50,atk:6,def:1,level:1,exp:0,nextExp:30,gold:0,kills:0,attackCd:0,invuln:0,frame:0,monsters:[{type:'slime',x:460,y:430,hp:16,max:16,dir:-1,cd:0,alive:true},{type:'snail',x:760,y:420,hp:22,max:22,dir:1,cd:0,alive:true},{type:'slime',x:1130,y:430,hp:16,max:16,dir:-1,cd:0,alive:true},{type:'snail',x:1450,y:420,hp:22,max:22,dir:1,cd:0,alive:true}],drops:[],message:'靠近怪物，按攻击键开始练习！',messageTime:0,respawn:0};}
+function persist(){try{localStorage.setItem(saveKey,JSON.stringify({level:game.level,exp:game.exp,nextExp:game.nextExp,hp:game.hp,maxHp:game.maxHp,atk:game.atk,def:game.def,gold:game.gold,kills:game.kills}))}catch(e){}}
+function restore(){try{let s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s)Object.assign(game,s)}catch(e){}}
+function say(t){game.message=t;game.messageTime=2.6;ui('message').textContent=t}
+function updateUI(){ui('level').textContent='Lv.'+game.level;ui('hptext').textContent='HP '+game.hp+'/'+game.maxHp;ui('hpbar').style.width=(game.hp/game.maxHp*100)+'%';ui('exptext').textContent='EXP '+game.exp+'/'+game.nextExp;ui('expbar').style.width=(game.exp/game.nextExp*100)+'%';ui('gold').textContent=game.gold;ui('atk').textContent=game.atk;ui('def').textContent=game.def;ui('kills').textContent=game.kills;ui('target').textContent=game.messageTime>0?'野外遭遇':'野外练习场'}
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+function cloud(x,y,s){ctx.fillStyle='#ffffffb8';ctx.fillRect(x,y,75*s,15*s);ctx.fillRect(x+15*s,y-12*s,34*s,22*s);ctx.fillRect(x+43*s,y-7*s,28*s,18*s)}
+function tree(x,y,s){rect(x+17*s,y,17*s,85*s,'#85573e');rect(x,y-28*s,52*s,38*s,'#4d9b63');rect(x+8*s,y-48*s,40*s,32*s,'#62b66d');rect(x+20*s,y-62*s,20*s,24*s,'#78c978');rect(x+7*s,y-20*s,10*s,9*s,'#a0d77b')}
+function mushroom(x,y,s){rect(x+8*s,y,16*s,25*s,'#e9c9a0');rect(x,y-9*s,32*s,12*s,'#d94d45');rect(x+5*s,y-16*s,22*s,8*s,'#ed6d58');rect(x+8*s,y-8*s,4*s,4*s,'#fff0c7')}
+function scenery(){rect(0,0,W,H,'#9bd9ee');cloud(70,95,.9);cloud(390,65,1.2);cloud(730,125,.8);ctx.fillStyle='#8cc9a0';ctx.beginPath();ctx.moveTo(0,365);ctx.quadraticCurveTo(180,220,370,355);ctx.quadraticCurveTo(570,230,760,350);ctx.quadraticCurveTo(870,280,960,335);ctx.lineTo(960,540);ctx.lineTo(0,540);ctx.fill();ctx.fillStyle='#72b88b';ctx.beginPath();ctx.moveTo(0,420);ctx.quadraticCurveTo(250,320,480,420);ctx.quadraticCurveTo(700,340,960,405);ctx.lineTo(960,540);ctx.lineTo(0,540);ctx.fill();
+for(let x=-100;x<world.width+200;x+=260){let sx=x-world.camera*.48;if(sx>-100&&sx<W+80)tree(sx,405,1.15)}
+// distant village roofs
+for(let x=170;x<world.width;x+=620){let sx=x-world.camera*.7;if(sx>-100&&sx<W+100){rect(sx,335,95,70,'#e6c28a');rect(sx-9,321,113,19,'#bd705c');rect(sx+39,366,19,39,'#8e6248');rect(sx+10,350,19,18,'#8cc6d2');}}
+rect(0,444,W,96,'#bd9a68');rect(0,444,W,9,'#72bd63');rect(0,453,W,4,'#4e9b57');for(let x=0;x<W;x+=38){rect(x,462,20,3,'#d2b17d');rect(x+18,482,13,3,'#a98458')}
+for(let x=140;x<world.width;x+=510){let sx=x-world.camera;if(sx>-50&&sx<W+50){mushroom(sx,442,.8);rect(sx+31,432,3,12,'#f0d7a0')}}
+}
+function drawPlayer(){let x=game.x-world.camera,y=game.y;ctx.save();ctx.translate(x,y);ctx.scale(game.face,1);if(game.invuln>0&&Math.floor(game.invuln*12)%2===0)ctx.globalAlpha=.45;
+// shadow
+ctx.fillStyle='#426b5980';ctx.beginPath();ctx.ellipse(0,0,23,6,0,0,Math.PI*2);ctx.fill();
+// legs and boots
+rect(-13,-30,10,23,'#355d91');rect(3,-30,10,23,'#355d91');rect(-15,-10,14,9,'#694735');rect(2,-10,15,9,'#694735');
+// body, tunic, arms
+rect(-16,-60,32,33,'#e9d8a5');rect(-14,-57,28,25,'#4778aa');rect(-21,-56,9,21,'#e7c18d');rect(12,-56,9,21,'#e7c18d');
+// head and hair
+rect(-15,-88,30,29,'#f2c89c');rect(-17,-91,34,13,'#75452f');rect(-18,-84,8,17,'#75452f');rect(10,-84,8,13,'#75452f');rect(5,-77,4,4,'#263e52');rect(-8,-77,4,4,'#263e52');rect(-3,-67,8,3,'#a75d51');
+// weapon
+rect(18,-61,5,36,'#b8c5c6');rect(16,-66,9,7,'#e5d69b');rect(17,-29,8,4,'#81583b');
+ctx.restore();ctx.globalAlpha=1}
+function drawSlime(m){let x=m.x-world.camera,y=m.y;ctx.save();ctx.translate(x,y);ctx.fillStyle='#3d875b';ctx.beginPath();ctx.ellipse(0,-16,24,19,0,Math.PI,Math.PI*2);ctx.lineTo(24,-3);ctx.quadraticCurveTo(0,7,-24,-3);ctx.closePath();ctx.fill();ctx.fillStyle='#74d66e';ctx.beginPath();ctx.ellipse(0,-18,21,16,0,Math.PI,Math.PI*2);ctx.lineTo(21,-4);ctx.quadraticCurveTo(0,4,-21,-4);ctx.closePath();ctx.fill();rect(-10,-20,4,5,'#244e48');rect(7,-20,4,5,'#244e48');rect(-4,-11,8,2,'#367c54');ctx.restore()}
+function drawSnail(m){let x=m.x-world.camera,y=m.y;ctx.save();ctx.translate(x,y);rect(-21,-13,43,11,'#e7a45d');rect(-10,-39,28,29,'#e7bd75');ctx.fillStyle='#b47c49';ctx.beginPath();ctx.arc(2,-31,16,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e5bd80';ctx.beginPath();ctx.arc(2,-31,11,0,Math.PI*2);ctx.fill();ctx.fillStyle='#8d603c';ctx.beginPath();ctx.arc(2,-31,6,0,Math.PI*2);ctx.fill();rect(17,-28,3,4,'#293e50');rect(27,-28,3,4,'#293e50');rect(18,-40,2,9,'#e7a45d');rect(27,-39,2,8,'#e7a45d');ctx.restore()}
+function drawMonster(m){if(!m.alive)return;if(m.type==='slime')drawSlime(m);else drawSnail(m);let x=m.x-world.camera;rect(x-22,m.y-58,44,5,'#263f48');rect(x-21,m.y-57,42*m.hp/m.max,3,'#d84d50')}
+function drawDrops(){for(let d of game.drops){let x=d.x-world.camera;rect(x-7,d.y-8,14,12,'#d6a83f');rect(x-4,d.y-12,8,5,'#fff0a4');rect(x-3,d.y-5,6,6,'#f3d66e')}}
+function frame(){scenery();for(let m of game.monsters)drawMonster(m);drawDrops();drawPlayer();if(game.attackCd>.34){let x=game.x-world.camera+game.face*36;ctx.strokeStyle='#fff4a8';ctx.lineWidth=7;ctx.beginPath();ctx.arc(x,game.y-53,29,-1.1,1.1);ctx.stroke();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke()}}
+function hit(){if(game.attackCd>0)return;game.attackCd=.48;let candidates=game.monsters.filter(m=>m.alive&&Math.abs(m.x-game.x)<78&&Math.abs(m.y-game.y)<55);let m=candidates.sort((a,b)=>Math.abs(a.x-game.x)-Math.abs(b.x-game.x))[0];if(!m){say('挥空了！再靠近一点。');return}let dmg=game.atk+Math.floor(Math.random()*4);m.hp-=dmg;say('命中！造成 '+dmg+' 点伤害');if(m.hp<=0){m.alive=false;game.kills++;game.exp+=m.type==='slime'?10:14;game.gold+=m.type==='slime'?5:8;game.drops.push({x:m.x,y:m.y-5});say((m.type==='slime'?'绿水灵':'蜗牛')+' 被击败！获得经验和金币。');while(game.exp>=game.nextExp){game.exp-=game.nextExp;game.level++;game.nextExp=Math.floor(game.nextExp*1.35);game.atk+=1;game.maxHp+=5;game.hp=game.maxHp;say('升级了！现在是 Lv.'+game.level+'，攻击 +1，HP 全恢复！')}persist()}}
+function update(dt){game.frame+=dt;game.attackCd=Math.max(0,game.attackCd-dt);game.invuln=Math.max(0,game.invuln-dt);game.messageTime=Math.max(0,game.messageTime-dt);
+let dir=(keys.right?1:0)-(keys.left?1:0);game.vx=dir*210;if(dir)game.face=dir;if(keys.jump&&game.onGround){game.vy=-440;game.onGround=false}keys.jump=false;
+game.x=clamp(game.x+game.vx*dt,30,world.width-35);game.vy+=1050*dt;game.y+=game.vy*dt;if(game.y>=444){game.y=444;game.vy=0;game.onGround=true}
+if(keys.attack){hit();keys.attack=false}
+for(let m of game.monsters){if(!m.alive)continue;m.cd=Math.max(0,m.cd-dt);let dx=game.x-m.x;if(Math.abs(dx)<190){m.dir=Math.sign(dx)||m.dir;m.x+=m.dir*35*dt;if(Math.abs(dx)<43&&m.cd===0&&game.invuln===0){game.hp=Math.max(0,game.hp-Math.max(1,4-game.def));game.invuln=1.1;m.cd=1.25;say('被怪物碰到了！注意 HP。');if(game.hp===0){game.hp=game.maxHp;game.x=130;game.gold=Math.max(0,game.gold-5);say('体力耗尽，回到安全地点，掉落 5 金币。')}}}else{m.x+=m.dir*18*dt;if(m.x<340||m.x>world.width-80)m.dir*=-1}}
+for(let d of game.drops){if(!d.got&&Math.abs(d.x-game.x)<35){d.got=true;game.gold+=3;say('拾取金币袋！额外 +3 G');persist()}}game.drops=game.drops.filter(d=>!d.got);
+world.camera=clamp(game.x-W*.43,0,world.width-W);updateUI()}
+let last=0,acc=0;function loop(t){let dt=Math.min(.04,(t-last)/1000||0);last=t;acc+=dt;while(acc>=1/60){update(1/60);acc-=1/60}frame();requestAnimationFrame(loop)}
+function bindButton(el,key){let down=e=>{e.preventDefault();if(key==='jump'){keys.jump=true}else if(key==='attack'){keys.attack=true}else keys[key]=true;el.classList.add('active')};let up=e=>{e.preventDefault();if(key!=='jump'&&key!=='attack')keys[key]=false;el.classList.remove('active')};el.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(n=>el.addEventListener(n,up))}
+document.querySelectorAll('[data-key]').forEach(b=>bindButton(b,b.dataset.key));
+window.addEventListener('keydown',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=true;if(['ArrowRight','d','D'].includes(e.key))keys.right=true;if(['ArrowUp','w','W',' '].includes(e.key)){if(!e.repeat)keys.jump=true}if(['z','Z','j','J','Enter'].includes(e.key)){if(!e.repeat)keys.attack=true}});window.addEventListener('keyup',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=false;if(['ArrowRight','d','D'].includes(e.key))keys.right=false});
+ui('reset').addEventListener('click',()=>{if(confirm('确定重新开始？等级和金币将重置。')){localStorage.removeItem(saveKey);game=fresh();updateUI();say('新的冒险开始了！')}});
+game=fresh();restore();updateUI();requestAnimationFrame(loop);
 })();
