@@ -1,85 +1,129 @@
 (()=>{'use strict';
 const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
-const W=960,H=540,world={width:1800,camera:0},keys={left:false,right:false,up:false,down:false,jump:false,attack:false,skill:false};
-const ui=id=>document.getElementById(id);const saveKey='maple-field-save-v1';
-// Prefer the Chinese CMS client archive; fall back to the matching classic-era GMS client if a resource is absent.
-function loadArt(path){const image=new Image();image.decoding='async';image.onerror=()=>{image.onerror=null;image.src='https://maplestory.io/api/GMS/83/'+path};image.src='https://maplestory.io/api/CMS/148/'+path;return image}
-const art={
- map:loadArt('map/104000001/render'),
- player:{
-  stand:loadArt('Character/2000/1302000,1040002,1060002,1072001,30000,20000/stand1/0'),
-  walk:[0,1,2,3].map(i=>loadArt('Character/2000/1302000,1040002,1060002,1072001,30000,20000/walk1/'+i)),
-  attack:[0,1,2,3].map(i=>loadArt('Character/2000/1302000,1040002,1060002,1072001,30000,20000/attack1/'+i))
- },
- snail:loadArt('mob/100100/render/animated/stand'),
- blueSnail:loadArt('mob/100101/render/animated/stand'),
- snailShell:loadArt('item/4000019/icon'),
- blueSnailShell:loadArt('item/4000000/icon')
-};
-let game;let mapApplied=false;
-function applyMapDimensions(){
- if(mapApplied||!art.map.complete||!art.map.naturalWidth)return;
- const mapWidth=art.map.naturalWidth*(H/art.map.naturalHeight),ratio=mapWidth/world.width;
- world.width=mapWidth;
- if(game){game.x*=ratio;for(const m of game.monsters)m.x*=ratio}
- mapApplied=true;
-}
-art.map.onload=applyMapDimensions;
+const W=960,H=540,GROUND=444,world={width:1800,camera:0};
+const keys={left:false,right:false,jump:false};const ui=id=>document.getElementById(id),saveKey='maple-field-save-v2';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function fresh(){const s=world.width/1800;return {x:145*s,y:444,vx:0,vy:0,onGround:false,face:1,hp:50,maxHp:50,atk:6,def:1,level:1,exp:0,nextExp:30,gold:0,kills:0,attackCd:0,skillCd:0,invuln:0,frame:0,monsters:[{type:'snail',x:460*s,y:444,hp:8,max:8,dir:-1,cd:0,alive:true},{type:'blueSnail',x:760*s,y:444,hp:15,max:15,dir:1,cd:0,alive:true},{type:'snail',x:1130*s,y:444,hp:8,max:8,dir:-1,cd:0,alive:true},{type:'blueSnail',x:1450*s,y:444,hp:15,max:15,dir:1,cd:0,alive:true}],drops:[],message:'靠近怪物，按攻击键开始练习！',messageTime:0,respawn:0};}
-function persist(){try{localStorage.setItem(saveKey,JSON.stringify({level:game.level,exp:game.exp,nextExp:game.nextExp,hp:game.hp,maxHp:game.maxHp,atk:game.atk,def:game.def,gold:game.gold,kills:game.kills}))}catch(e){}}
-function restore(){try{let s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s)Object.assign(game,s)}catch(e){}}
-function say(t){game.message=t;game.messageTime=2.6;ui('message').textContent=t}
-function updateUI(){ui('level').textContent='Lv.'+game.level;ui('hptext').textContent='HP '+game.hp+'/'+game.maxHp;ui('hpbar').style.width=(game.hp/game.maxHp*100)+'%';ui('exptext').textContent='EXP '+game.exp+'/'+game.nextExp;ui('expbar').style.width=(game.exp/game.nextExp*100)+'%';ui('gold').textContent=game.gold;ui('atk').textContent=game.atk;ui('def').textContent=game.def;ui('kills').textContent=game.kills;ui('target').textContent=game.messageTime>0?'野外遭遇':'野外练习场'}
-function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
-function scenery(){
- if(art.map.complete&&art.map.naturalWidth){
-  applyMapDimensions();
-  const scale=H/art.map.naturalHeight;
-  const mapWidth=art.map.naturalWidth*scale;
-  ctx.fillStyle='#91d5ec';ctx.fillRect(0,0,W,H);
-  ctx.drawImage(art.map,-world.camera,0,mapWidth,H);
- }else{
-  // Neutral loading canvas only; no fabricated MapleStory scenery.
-  ctx.fillStyle='#8ed2eb';ctx.fillRect(0,0,W,H);
-  ctx.fillStyle='#315a80';ctx.font='bold 18px sans-serif';ctx.textAlign='center';
-  ctx.fillText('正在载入经典冒险岛地图素材…',W/2,H/2);
+function loadArt(path){const image=new Image();image.decoding='async';image.onerror=()=>{if(!image.dataset.fallback){image.dataset.fallback='1';image.src='https://maplestory.io/api/GMS/83/'+path}};image.src='https://maplestory.io/api/CMS/148/'+path;return image}
+const mobs={
+ snail:{id:100100,name:'蜗牛',level:1,hp:45,exp:2,atk:2,item:4000019},
+ blueSnail:{id:100101,name:'蓝蜗牛',level:2,hp:51,exp:4,atk:3,item:4000000},
+ redSnail:{id:100102,name:'红蜗牛',level:4,hp:68,exp:8,atk:4,item:4000018},
+ shroom:{id:100000,name:'蘑菇仔',level:3,hp:62,exp:6,atk:3,item:4000001},
+ slime:{id:210100,name:'绿水灵',level:6,hp:115,exp:12,atk:5,item:4000016},
+ stump:{id:130000,name:'木妖',level:4,hp:80,exp:8,atk:4,item:4000003},
+ pig:{id:1210100,name:'野猪',level:7,hp:150,exp:15,atk:7,item:4000021}
+};
+const mobArt={},items={};
+Object.values(mobs).forEach(m=>{mobArt[m.id]=loadArt('mob/'+m.id+'/render/animated/stand');items[m.item]=loadArt('item/'+m.item+'/icon')});
+const gear={warrior:1302000,mage:1372000,bowman:1452000,thief:1472000},outfits='1040002,1060002,1072001,30000,20000';
+let avatarItems='1302000,'+outfits;
+const art={map:loadArt('map/104010000/render'),stand:null,walk:[],attack:[]};
+function refreshAvatar(){const base='Character/2000/'+avatarItems+'/';art.stand=loadArt(base+'stand1/0');art.walk=[0,1,2,3].map(i=>loadArt(base+'walk1/'+i));art.attack=[0,1,2,3].map(i=>loadArt(base+'attack1/'+i))}
+refreshAvatar();
+const classInfo={
+ warrior:{label:'战士',town:'勇士部落',field:102020300,fieldName:'西部岩山 IV',branch:['剑客','准骑士','枪战士'],third:['勇士','骑士','龙骑士'],fourth:['英雄','圣骑士','黑骑士'],skill:['强力攻击','群体攻击','斗气集中','葵花宝典'],weapon:1302000,range:105,mult:2.3,maps:[102020300,102030100,102030200,102030400]},
+ mage:{label:'魔法师',town:'魔法密林',field:101020000,fieldName:'大木林：接近风的地方',branch:['火毒巫师','冰雷巫师','牧师'],third:['火毒巫师','冰雷巫师','祭司'],fourth:['火毒魔导师','冰雷魔导师','主教'],skill:['魔法双击','火焰箭','冰冻术','魔法闪耀'],weapon:1372000,range:250,mult:2.6,maps:[101020000,101030000,101010000,101030000]},
+ bowman:{label:'弓箭手',town:'射手村',field:100010000,fieldName:'射手村西部山丘',branch:['猎人','弩弓手'],third:['射手','游侠'],fourth:['神射手','箭神'],skill:['断魂箭','爆炸箭','烈火箭','暴风箭雨'],weapon:1452000,range:260,mult:2.5,maps:[100010000,100020000,100020000,100020000]},
+ thief:{label:'飞侠',town:'废弃都市',field:103010000,fieldName:'废弃都市施工现场',branch:['刺客','侠客'],third:['无影人','独行客'],fourth:['隐士','侠盗'],skill:['双飞斩','诅咒术','影分身','三飞闪'],weapon:1472000,range:250,mult:2.7,maps:[103010000,103010100,103020000,103030000]}
+};
+const mapStages=[
+ {id:104010000,name:'明珠港郊外',mobs:['snail','blueSnail','redSnail','shroom'],level:1},
+ {id:0,name:'职业训练场',mobs:['shroom','slime','stump'],level:10},
+ {id:0,name:'进阶练级场',mobs:['stump','pig','redSnail'],level:30},
+ {id:0,name:'高级练级场',mobs:['slime','stump','shroom'],level:70},
+ {id:0,name:'精英练级场',mobs:['pig','stump','slime'],level:120}
+];
+let game;
+function createMonsters(map){
+ if(!map||!map.mobs)return [];
+ const result=[];
+ for(let i=0;i<7;i++){const type=map.mobs[i%map.mobs.length],base=mobs[type];if(!base)continue;
+  const factor=1+Math.max(0,game.level-(base.level+map.level-1))*.08;
+  result.push({type,x:340+i*215,y:GROUND,hp:Math.round(base.hp*factor),max:Math.round(base.hp*factor),dir:i%2?1:-1,cd:0,alive:true});
+ }return result;
+}
+function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:18,gold:0,kills:0,attackCd:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104010000,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
+function setMap(index){
+ const map=mapStages[index]||mapStages[0];game.mapIndex=index;game.mapId=map.id;game.mapName=map.name;
+ game.monsters=createMonsters(map);game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;world.camera=0;
+ art.map=loadArt('map/'+map.id+'/render');ui('mapname').textContent=map.name;say('到达 '+map.name+'！');
+}
+function persist(){try{localStorage.setItem(saveKey,JSON.stringify({level:game.level,exp:game.exp,nextExp:game.nextExp,hp:game.hp,maxHp:game.maxHp,mp:game.mp,maxMp:game.maxMp,atk:game.atk,def:game.def,gold:game.gold,kills:game.kills,classKey:game.classKey,branchIndex:game.branchIndex,jobName:game.jobName,skillName:game.skillName,mapIndex:game.mapIndex}))}catch(e){}}
+function restore(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){Object.assign(game,s);if(game.classKey){avatarItems=gear[game.classKey]+','+outfits;refreshAvatar()}setMapForLevel(false)}}catch(e){}}
+function say(t){game.message=t;game.messageTime=3;ui('message').textContent=t}
+function updateUI(){
+ ui('level').textContent='Lv.'+game.level;ui('job').textContent=game.jobName;
+ ui('hptext').textContent='HP '+game.hp+'/'+game.maxHp;ui('hpbar').style.width=clamp(game.hp/game.maxHp*100,0,100)+'%';
+ ui('mptext').textContent='MP '+game.mp+'/'+game.maxMp;ui('mpbar').style.width=clamp(game.mp/game.maxMp*100,0,100)+'%';
+ ui('exptext').textContent='EXP '+game.exp+'/'+game.nextExp;ui('expbar').style.width=clamp(game.exp/game.nextExp*100,0,100)+'%';
+ ui('gold').textContent=game.gold;ui('atk').textContent=game.atk;ui('def').textContent=game.def;ui('kills').textContent=game.kills;
+ ui('target').textContent=game.messageTime>0?game.message:'野外练级';ui('skill').textContent=game.skillName||'技能';ui('mapname').textContent=game.mapName;
+}
+function drawBackground(){
+ ctx.fillStyle='#8fd3e8';ctx.fillRect(0,0,W,H);
+ if(art.map.complete&&art.map.naturalWidth)ctx.drawImage(art.map,-world.camera,0,world.width,H);
+ else{ctx.fillStyle='#416d87';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('正在载入 '+game.mapName+' …',W/2,H/2)}
+}
+function drawSprite(image,x,y,w,h,flip=false){if(!image||!image.complete||!image.naturalWidth)return false;ctx.save();if(flip){ctx.translate(x,y);ctx.scale(-1,1);ctx.drawImage(image,-w/2,-h,w,h)}else ctx.drawImage(image,x-w/2,y-h,w,h);ctx.restore();return true}
+function drawPlayer(){const moving=Math.abs(game.vx)>5,attacking=game.attackCd>.28,frames=attacking?art.attack:art.walk;const image=moving||attacking?frames[Math.floor(game.frame*10)%frames.length]:art.stand;drawSprite(image,game.x-world.camera,game.y,72,92,game.face<0)}
+function drawMonster(m){if(!m.alive)return;drawSprite(mobArt[mobs[m.type].id],m.x-world.camera,m.y,58,56,m.dir<0);const x=m.x-world.camera;rect(x-23,m.y-61,46,5,'#243b4d');rect(x-22,m.y-60,44*m.hp/m.max,3,'#dc4c55')}
+function drawDrops(){for(const d of game.drops)drawSprite(items[d.item],d.x-world.camera,d.y+10,24,24)}
+function frame(){drawBackground();for(const m of game.monsters)drawMonster(m);drawDrops();drawPlayer();if(game.attackCd>.28){ctx.strokeStyle='#fff2a1';ctx.lineWidth=5;ctx.beginPath();ctx.arc(game.x-world.camera+game.face*35,game.y-48,25,-1.15,1.15);ctx.stroke()}}
+function awardExp(value){game.exp+=value;while(game.exp>=game.nextExp){game.exp-=game.nextExp;game.level++;game.nextExp=Math.floor(game.nextExp*1.3+5);game.maxHp+=5;game.maxMp+=3;game.hp=game.maxHp;game.mp=game.maxMp;game.atk+=1;onLevelUp()}persist()}
+function onLevelUp(){
+ say('升级！现在 Lv.'+game.level);
+ if(game.level===10&&!game.classKey)showFirstJob();
+ else if(game.level===30&&game.classKey&&game.branchIndex===-1)showSecondJob();
+ else if(game.level===70&&game.classKey){const c=classInfo[game.classKey];game.jobName=c.third[game.branchIndex]||c.third[0];game.skillName=c.skill[2];setMapForLevel(true);say('三转完成：'+game.jobName+'！解锁 '+game.skillName)}
+ else if(game.level===120&&game.classKey){const c=classInfo[game.classKey];game.jobName=c.fourth[game.branchIndex]||c.fourth[0];game.skillName=c.skill[3];setMapForLevel(true);say('四转完成：'+game.jobName+'！解锁 '+game.skillName)}
+}
+function openModal(title,desc,choices){game.modal=true;ui('modal-title').textContent=title;ui('modal-desc').textContent=desc;const list=ui('modal-choices');list.innerHTML='';choices.forEach(choice=>{const b=document.createElement('button');b.className='job-choice';b.textContent=choice.label;b.addEventListener('click',choice.action);list.appendChild(b)});ui('job-modal').hidden=false}
+function closeModal(){game.modal=false;ui('job-modal').hidden=true}
+function showFirstJob(){openModal('第一次转职 · 选择职业','Lv.10 已达到。选择一条职业道路，之后的成长将沿着这条路线进行。',[{label:'战士 · 勇士部落',action:()=>chooseClass('warrior')},{label:'魔法师 · 魔法密林',action:()=>chooseClass('mage')},{label:'弓箭手 · 射手村',action:()=>chooseClass('bowman')},{label:'飞侠 · 废弃都市',action:()=>chooseClass('thief')}])}
+function chooseClass(key){const c=classInfo[key];game.classKey=key;game.branchIndex=-1;game.jobName=c.label;game.skillName=c.skill[0];game.skillMult=c.mult;game.skillRange=c.range;game.atk+=3;avatarItems=gear[key]+','+outfits;refreshAvatar();closeModal();setMapForLevel(true);say('转职成为'+c.label+'！前往'+c.town+'附近的练级场。');persist()}
+function showSecondJob(){const c=classInfo[game.classKey];openModal('第二次转职 · 选择分支','选择专精方向。这个选择会决定三转和四转职业。',c.branch.map((name,index)=>({label:name,action:()=>chooseBranch(index)})))}
+function chooseBranch(index){const c=classInfo[game.classKey];game.branchIndex=index;game.jobName=c.branch[index];game.skillName=c.skill[1];game.atk+=4;game.skillMult=c.mult+.4;closeModal();setMapForLevel(true);say('二转完成：'+game.jobName+'！解锁 '+game.skillName);persist()}
+function setMapForLevel(showMessage){
+ let idx=0;if(game.level>=120)idx=4;else if(game.level>=70)idx=3;else if(game.level>=30)idx=2;else if(game.level>=10)idx=1;
+ if(game.classKey){const c=classInfo[game.classKey];for(let i=1;i<5;i++){mapStages[i].id=c.maps[i-1];mapStages[i].name=(i===1?c.town+'附近：':i===2?'二转训练场：':i===3?'三转训练场：':'四转训练场：')+(i===1?c.fieldName:mapStages[i].name)}}
+ setMap(idx);if(!showMessage)game.messageTime=0;
+}
+function attack(){
+ if(game.attackCd>0)return;game.attackCd=.45;const range=game.classKey?classInfo[game.classKey].range:95;
+ const target=game.monsters.filter(m=>m.alive&&Math.abs(m.x-game.x)<=range&&Math.abs(m.y-game.y)<60&&((m.x-game.x)*game.face>=-18)).sort((a,b)=>Math.abs(a.x-game.x)-Math.abs(b.x-game.x))[0];
+ if(!target){say('没有命中目标，靠近怪物再攻击。');return}
+ const damage=game.atk+Math.floor(Math.random()*4);target.hp-=damage;say('命中 '+mobs[target.type].name+'，造成 '+damage+' 点伤害');
+ if(target.hp<=0){target.alive=false;game.kills++;game.gold+=mobs[target.type].level+2;game.drops.push({x:target.x,y:target.y-5,item:mobs[target.type].item});awardExp(mobs[target.type].exp)}
+}
+function skill(){
+ if(game.skillCd>0||game.mp<5){say('MP 不足或技能尚未冷却。');return}game.skillCd=3;game.mp-=5;let count=0;
+ for(const m of game.monsters){if(!m.alive||Math.abs(m.x-game.x)>game.skillRange||Math.abs(m.y-game.y)>70||((m.x-game.x)*game.face<-30))continue;
+  m.hp-=Math.round(game.atk*game.skillMult);count++;if(m.hp<=0){m.alive=false;game.kills++;game.gold+=mobs[m.type].level+2;game.drops.push({x:m.x,y:m.y-5,item:mobs[m.type].item});awardExp(mobs[m.type].exp)}
  }
+ say(count?game.skillName+'！命中 '+count+' 只怪物。':game.skillName+'！但没有命中怪物。');persist();
 }
-function drawSprite(image,x,y,w,h,flip=false){
- if(!image||!image.complete||!image.naturalWidth)return false;
- ctx.save();if(flip){ctx.translate(x,y);ctx.scale(-1,1);ctx.drawImage(image,-w/2,-h,w,h)}else ctx.drawImage(image,x-w/2,y-h,w,h);ctx.restore();return true;
+function update(dt){
+ if(game.modal)return;game.frame+=dt;game.attackCd=Math.max(0,game.attackCd-dt);game.skillCd=Math.max(0,game.skillCd-dt);game.invuln=Math.max(0,game.invuln-dt);game.messageTime=Math.max(0,game.messageTime-dt);
+ const dir=(keys.right?1:0)-(keys.left?1:0);game.vx=dir*220;if(dir)game.face=dir;
+ if(keys.jump&&game.onGround){game.vy=-430;game.onGround=false}game.vy+=1000*dt;game.y+=game.vy*dt;if(game.y>=GROUND){game.y=GROUND;game.vy=0;game.onGround=true}
+ game.x=clamp(game.x+game.vx*dt,45,Math.max(80,world.width-55));
+ if(pendingAttack){attack();pendingAttack=false}if(pendingSkill){skill();pendingSkill=false}
+ for(const m of game.monsters){if(!m.alive)continue;m.cd=Math.max(0,m.cd-dt);const dx=game.x-m.x;if(Math.abs(dx)<190){m.dir=Math.sign(dx)||m.dir;m.x+=m.dir*28*dt;if(Math.abs(dx)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}else{m.x+=m.dir*15*dt;if(m.x<240||m.x>world.width-100)m.dir*=-1}}
+ for(const d of game.drops){if(!d.got&&Math.abs(d.x-game.x)<35){d.got=true;game.gold+=3;say('拾取掉落物，金币 +3');persist()}}game.drops=game.drops.filter(d=>!d.got);
+ world.camera=clamp(game.x-W*.43,0,Math.max(0,world.width-W));updateUI();
 }
-function drawPlayer(){
- const x=game.x-world.camera,y=game.y;
- const moving=Math.abs(game.vx)>5,attacking=game.attackCd>.30;
- const frames=attacking?art.player.attack:art.player.walk;
- const frame=frames[Math.floor(game.frame*9)%frames.length];
- const image=moving||attacking?frame:art.player.stand;
- if(!drawSprite(image,x,y,72,92,game.face<0))drawSprite(art.player.stand,x,y,72,92,game.face<0);
+let pendingAttack=false,pendingSkill=false;
+function bindControls(){
+ document.querySelectorAll('[data-key]').forEach(button=>{const key=button.dataset.key;
+  button.addEventListener('pointerdown',e=>{e.preventDefault();if(button.setPointerCapture)button.setPointerCapture(e.pointerId);button.classList.add('active');if(key==='attack')pendingAttack=true;else if(key==='skill')pendingSkill=true;else if(key==='jump')keys.jump=true;else if(key==='left'||key==='right')keys[key]=true});
+  const release=e=>{e.preventDefault();button.classList.remove('active');if(key==='jump')keys.jump=false;else if(key==='left'||key==='right')keys[key]=false};
+  button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
+ });
+ window.addEventListener('keydown',e=>{if(['ArrowLeft','a','A'].includes(e.key)){keys.left=true;e.preventDefault()}if(['ArrowRight','d','D'].includes(e.key)){keys.right=true;e.preventDefault()}if(['ArrowUp','w','W',' '].includes(e.key)){keys.jump=true;e.preventDefault()}if(['z','Z','j','J','Enter'].includes(e.key)){if(!e.repeat)pendingAttack=true}if(['x','X','k','K'].includes(e.key)){if(!e.repeat)pendingSkill=true}});
+ window.addEventListener('keyup',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=false;if(['ArrowRight','d','D'].includes(e.key))keys.right=false;if(['ArrowUp','w','W',' '].includes(e.key))keys.jump=false});
+ window.addEventListener('blur',()=>{keys.left=keys.right=keys.jump=false});
 }
-function drawSnail(m){drawSprite(m.type==='blueSnail'?art.blueSnail:art.snail,m.x-world.camera,m.y,58,56,m.dir<0)}
-function drawMonster(m){
- if(!m.alive)return;
- drawSnail(m);
- const x=m.x-world.camera;
- rect(x-22,m.y-58,44,5,'#263f48');rect(x-21,m.y-57,42*m.hp/m.max,3,'#d84d50')
-}
-function drawDrops(){for(let d of game.drops){const image=d.itemId===4000000?art.blueSnailShell:art.snailShell;drawSprite(image,d.x-world.camera,d.y+10,26,26)}}
-function frame(){scenery();for(let m of game.monsters)drawMonster(m);drawDrops();drawPlayer();if(game.attackCd>.34){let x=game.x-world.camera+game.face*36;ctx.strokeStyle='#fff4a8';ctx.lineWidth=7;ctx.beginPath();ctx.arc(x,game.y-53,29,-1.1,1.1);ctx.stroke();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke()}}
-function hit(){if(game.attackCd>0)return;game.attackCd=.48;let candidates=game.monsters.filter(m=>m.alive&&Math.abs(m.x-game.x)<78&&Math.abs(m.y-game.y)<55);let m=candidates.sort((a,b)=>Math.abs(a.x-game.x)-Math.abs(b.x-game.x))[0];if(!m){say('挥空了！再靠近一点。');return}let dmg=game.atk+Math.floor(Math.random()*4);m.hp-=dmg;say('命中！造成 '+dmg+' 点伤害');if(m.hp<=0){m.alive=false;game.kills++;game.exp+=m.type==='blueSnail'?4:3;game.gold+=m.type==='blueSnail'?3:2;game.drops.push({x:m.x,y:m.y-5,itemId:m.type==='blueSnail'?4000000:4000019});say((m.type==='blueSnail'?'蓝蜗牛':'蜗牛')+' 被击败！获得经验和金币。');while(game.exp>=game.nextExp){game.exp-=game.nextExp;game.level++;game.nextExp=Math.floor(game.nextExp*1.35);game.atk+=1;game.maxHp+=5;game.hp=game.maxHp;say('升级了！现在是 Lv.'+game.level+'，攻击 +1，HP 全恢复！')}persist()}}
-function useSkill(){if(game.skillCd>0)return;game.skillCd=4;let hitCount=0;for(const m of game.monsters){if(m.alive&&Math.abs(m.x-game.x)<150&&Math.abs(m.y-game.y)<65){m.hp-=game.atk*2;hitCount++;if(m.hp<=0){m.alive=false;game.kills++;game.exp+=m.type==='blueSnail'?4:3;game.gold+=m.type==='blueSnail'?3:2;game.drops.push({x:m.x,y:m.y-5})}}}say(hitCount?'技能命中 '+hitCount+' 只怪物！':'技能释放了，但没有命中怪物。');while(game.exp>=game.nextExp){game.exp-=game.nextExp;game.level++;game.nextExp=Math.floor(game.nextExp*1.35);game.atk++;game.maxHp+=5;game.hp=game.maxHp;say('升级了！现在是 Lv.'+game.level+'！')}persist()}
-function update(dt){game.frame+=dt;game.attackCd=Math.max(0,game.attackCd-dt);game.skillCd=Math.max(0,game.skillCd-dt);game.invuln=Math.max(0,game.invuln-dt);game.messageTime=Math.max(0,game.messageTime-dt);
-let dir=(keys.right?1:0)-(keys.left?1:0);game.vx=dir*210;if(dir)game.face=dir;if((keys.jump||keys.up)&&game.onGround){game.vy=-440;game.onGround=false}keys.jump=false;keys.up=false;
-game.x=clamp(game.x+game.vx*dt,30,world.width-35);game.vy+=1050*dt;game.y+=game.vy*dt;if(game.y>=444){game.y=444;game.vy=0;game.onGround=true}
-if(keys.attack){hit();keys.attack=false}if(keys.skill){useSkill();keys.skill=false}
-for(let m of game.monsters){if(!m.alive)continue;m.cd=Math.max(0,m.cd-dt);let dx=game.x-m.x;if(Math.abs(dx)<190){m.dir=Math.sign(dx)||m.dir;m.x+=m.dir*35*dt;if(Math.abs(dx)<43&&m.cd===0&&game.invuln===0){game.hp=Math.max(0,game.hp-Math.max(1,4-game.def));game.invuln=1.1;m.cd=1.25;say('被怪物碰到了！注意 HP。');if(game.hp===0){game.hp=game.maxHp;game.x=130;game.gold=Math.max(0,game.gold-5);say('体力耗尽，回到安全地点，掉落 5 金币。')}}}else{m.x+=m.dir*18*dt;if(m.x<340||m.x>world.width-80)m.dir*=-1}}
-for(let d of game.drops){if(!d.got&&Math.abs(d.x-game.x)<35){d.got=true;game.gold+=3;say('拾取金币袋！额外 +3 G');persist()}}game.drops=game.drops.filter(d=>!d.got);
-world.camera=clamp(game.x-W*.43,0,world.width-W);updateUI()}
-let last=0,acc=0;function loop(t){let dt=Math.min(.04,(t-last)/1000||0);last=t;acc+=dt;while(acc>=1/60){update(1/60);acc-=1/60}frame();requestAnimationFrame(loop)}
-function bindButton(el,key){let down=e=>{e.preventDefault();if(key==='jump'||key==='up'){keys[key]=true}else if(key==='attack'||key==='skill'){keys[key]=true}else keys[key]=true;el.classList.add('active')};let up=e=>{e.preventDefault();if(key!=='jump'&&key!=='up'&&key!=='attack'&&key!=='skill')keys[key]=false;el.classList.remove('active')};el.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(n=>el.addEventListener(n,up))}
-document.querySelectorAll('[data-key]').forEach(b=>bindButton(b,b.dataset.key));
-window.addEventListener('keydown',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=true;if(['ArrowRight','d','D'].includes(e.key))keys.right=true;if(['ArrowUp','w','W',' '].includes(e.key)){if(!e.repeat)keys.up=true}if(['ArrowDown','s','S'].includes(e.key))keys.down=true;if(['z','Z','j','J','Enter'].includes(e.key)){if(!e.repeat)keys.attack=true}if(['x','X','k','K'].includes(e.key)){if(!e.repeat)keys.skill=true}});window.addEventListener('keyup',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=false;if(['ArrowRight','d','D'].includes(e.key))keys.right=false;if(['ArrowDown','s','S'].includes(e.key))keys.down=false});
-ui('reset').addEventListener('click',()=>{if(confirm('确定重新开始？等级和金币将重置。')){localStorage.removeItem(saveKey);game=fresh();updateUI();say('新的冒险开始了！')}});
-game=fresh();restore();applyMapDimensions();updateUI();requestAnimationFrame(loop);
+ui('reset').addEventListener('click',()=>{if(confirm('确定重新开始？当前角色进度会重置。')){localStorage.removeItem(saveKey);game=fresh();setMap(0);updateUI();say('新的冒险开始了！')}});
+function loop(t){const dt=Math.min(.04,(t-(loop.last||t))/1000||0);loop.last=t;update(dt);frame();requestAnimationFrame(loop)}
+game=fresh();setMap(0);bindControls();updateUI();requestAnimationFrame(loop);
 })();
