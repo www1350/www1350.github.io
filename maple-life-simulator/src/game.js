@@ -71,20 +71,21 @@ function buildTrainingPlatforms(){
 }
 function createMonsters(map,spawnPoints=null){
  if(!map||!map.mobs||map.town)return [];
- const result=[],platforms=mapPhysics.platforms.filter(p=>p.id!==0);
- platforms.forEach((p,pi)=>{for(let n=0;n<2;n++){
-  const type=map.mobs[(pi*2+n)%map.mobs.length],base=mobs[type];if(!base)continue;
-  const x=p.x1+95+n*(p.x2-p.x1-190);
-  result.push({type,x,homeX:x,homeY:p.y,minX:p.x1+35,maxX:p.x2-35,y:p.y,platformId:p.id,hp:base.hp,max:base.hp,exp:base.exp,dir:n?1:-1,cd:0,respawn:0,alive:true});
- }});
+ const result=[];
+ (spawnPoints||[]).forEach((point,index)=>{
+  const base=mobs[point.type];if(!base)return;
+  const platform=point.platform;
+  const minX=Number.isFinite(point.minX)?point.minX:(platform?platform.x1+24:point.x-90);
+  const maxX=Number.isFinite(point.maxX)?point.maxX:(platform?platform.x2-24:point.x+90);
+  result.push({type:point.type,x:point.x,homeX:point.x,homeY:point.y,minX:Math.min(minX,point.x),maxX:Math.max(maxX,point.x),y:point.y,platformId:platform?platform.id:null,hp:base.hp,max:base.hp,exp:base.exp,dir:point.flip?-1:1,cd:0,respawn:0,alive:true});
+ });
+ if(result.length)return result;
+ const platforms=mapPhysics.platforms.filter(p=>p.x2-p.x1>70);
+ platforms.forEach((p,pi)=>{const type=map.mobs[pi%map.mobs.length],base=mobs[type];if(!base)return;const x=(p.x1+p.x2)/2;result.push({type,x,homeX:x,homeY:p.y,minX:p.x1+24,maxX:p.x2-24,y:p.y,platformId:p.id,hp:base.hp,max:base.hp,exp:base.exp,dir:1,cd:0,respawn:0,alive:true})});
  return result;
 }
 const mapSpawnCache=new Map();let mapLoadToken=0;
 async function getMapSpawnPoints(mapId,map){
- // 暂停使用尚未校准的 API foothold：错误平台坐标会让角色持续坠落。
- // 初版统一使用可见的训练地面，待真实地图碰撞数据校准后再启用多层平台。
- return [];
-
  if(mapSpawnCache.has(mapId)){const cached=mapSpawnCache.get(mapId);mapPhysics={platforms:cached.platforms,bounds:cached.bounds,spawnPoints:cached.points};return cached.points;}
  let data=null;
  for(const version of ['CMS/148','GMS/83']){try{const response=await fetch('https://maplestory.io/api/'+version+'/map/'+mapId,{mode:'cors'});if(response.ok){data=await response.json();break}}catch(e){}}
@@ -112,9 +113,11 @@ async function getMapSpawnPoints(mapId,map){
   if(!Number.isFinite(rawX+rawY))return null;
   const pos=mapPoint(rawX,rawY,bounds),fhId=Number(readField(item,'footholdId','FootholdId','fh','FH'));
   let platform=byFh.get(fhId);
-  if(!platform)platform=platforms.filter(p=>pos.x>=p.x1-4&&pos.x<=p.x2+4&&p.yAt(pos.x)>=pos.y-12).sort((a,b)=>a.yAt(pos.x)-b.yAt(pos.x))[0];
+  if(!platform)platform=platforms.filter(p=>pos.x>=p.x1-4&&pos.x<=p.x2+4).sort((a,b)=>Math.abs(a.yAt(pos.x)-pos.y)-Math.abs(b.yAt(pos.x)-pos.y))[0];
   const y=platform?platform.yAt(pos.x):pos.y;
-  return {type,x:pos.x,y,platform};
+  const rx0=Number(readField(item,'walkAreaX1','WalkAreaX1','rx0')),rx1=Number(readField(item,'walkAreaX2','WalkAreaX2','rx1'));
+  const walkA=Number.isFinite(rx0)?mapPoint(rx0,rawY,bounds).x:pos.x-90,walkB=Number.isFinite(rx1)?mapPoint(rx1,rawY,bounds).x:pos.x+90;
+  return {type,x:pos.x,y,platform,minX:Math.min(walkA,walkB),maxX:Math.max(walkA,walkB),flip:!!readField(item,'flip','Flip')};
  }).filter(Boolean);
  if(!points.length&&platforms.length){
   const candidates=platforms.filter(p=>p.x2-p.x1>70).sort((a,b)=>b.yAt((b.x1+b.x2)/2)-a.yAt((a.x1+a.x2)/2));
@@ -126,9 +129,10 @@ async function getMapSpawnPoints(mapId,map){
 function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,platformId:null,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,attackAnim:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
 function setMap(index){
  const map=mapStages[index]||mapStages[0];game.mapIndex=index;game.mapId=map.id;game.mapName=map.name;
- game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;game.onGround=true;game.platformId=0;world.camera=0;
+ game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;game.onGround=true;game.platformId=null;world.camera=0;
  art.map=loadArt('map/'+map.id+'/render');ui('mapname').textContent=map.name;say('到达 '+map.name+'！');
- ++mapLoadToken;mapPhysics=buildTrainingPlatforms();game.monsters=createMonsters(map);
+ const token=++mapLoadToken;mapPhysics={platforms:[],bounds:{x:0,y:0,width:world.width,height:H},spawnPoints:[]};game.monsters=[];
+ getMapSpawnPoints(map.id,map).then(points=>{if(token!==mapLoadToken)return;game.monsters=createMonsters(map,points);const support=mapPhysics.platforms.filter(p=>game.x>=p.x1&&game.x<=p.x2).sort((a,b)=>a.yAt(game.x)-b.yAt(game.x))[0];if(support){game.y=support.yAt(game.x);game.onGround=true;game.platformId=support.id}else{game.onGround=false;game.platformId=null}});
 }
 function persist(){try{localStorage.setItem(saveKey,JSON.stringify({level:game.level,exp:game.exp,nextExp:game.nextExp,hp:game.hp,maxHp:game.maxHp,mp:game.mp,maxMp:game.maxMp,atk:game.atk,def:game.def,gold:game.gold,kills:game.kills,classKey:game.classKey,branchIndex:game.branchIndex,jobName:game.jobName,skillName:game.skillName,mapIndex:game.mapIndex}))}catch(e){}}
 function restore(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){Object.assign(game,s);if(game.classKey){const c=classInfo[game.classKey];avatarItems=gear[game.classKey]+','+outfits;refreshAvatar(!!c.twoHanded,c.attackAction);game.skillRange=c.range;game.skillMult=c.mult+(game.branchIndex>=0?.4:0);const branch=game.branchIndex>=0?game.branchIndex:0,skills=c.branchSkills[branch];game.skillName=game.level>=120?skills[3]:game.level>=70?skills[2]:game.branchIndex>=0?skills[1]:skills[0];setMapForLevel(false);if(game.level>=30&&game.branchIndex===-1)showSecondJob()}else{setMap(0);if(game.level>=10)showFirstJob()}}}catch(e){}}
