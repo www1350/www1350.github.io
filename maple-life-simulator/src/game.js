@@ -27,7 +27,7 @@ Object.values(mobs).forEach(m=>{mobArt[m.id]=loadArt('mob/'+m.id+'/render/animat
 const gear={warrior:1302000,mage:1372000,bowman:1452000,thief:1472000},outfits='1040002,1060002,1072001,30000,20000';
 let avatarItems='1302000,'+outfits;
 const art={map:loadArt('map/104010000/render'),stand:null,walk:[],attack:[]};
-function refreshAvatar(){const base='Character/2000/'+avatarItems+'/',twoHanded=game&&game.classKey&&classInfo[game.classKey].twoHanded;const stand=twoHanded?'stand2':'stand1',walk=twoHanded?'walk2':'walk1';art.stand=loadArt(base+stand+'/0');art.walk=[0,1,2,3].map(i=>loadArt(base+walk+'/'+i));art.attack=[0,1,2,3].map(i=>loadArt(base+'attack1/'+i))}
+function refreshAvatar(twoHanded=false){const base='Character/2000/'+avatarItems+'/',stand=twoHanded?'stand2':'stand1',walk=twoHanded?'walk2':'walk1';art.stand=loadArt(base+stand+'/0');art.walk=[0,1,2,3].map(i=>loadArt(base+walk+'/'+i));art.attack=[0,1,2,3].map(i=>loadArt(base+'attack1/'+i))}
 refreshAvatar();
 const classInfo={
  warrior:{label:'战士',town:'勇士部落',field:102020300,fieldName:'西部岩山 IV',branch:['剑客','准骑士','枪战士'],third:['勇士','骑士','龙骑士'],fourth:['英雄','圣骑士','黑骑士'],skill:['强力攻击','群体攻击','斗气集中','葵花宝典'],branchSkills:[['强力攻击','群体攻击','斗气集中','葵花宝典'],['强力攻击','烈焰之剑','寒冰之剑','圣灵之剑'],['强力攻击','精准枪','龙之献祭','龙咆哮']],weapon:1302000,range:105,mult:2.3,maps:[102020300,102030000,102030100,102030400]},
@@ -58,7 +58,7 @@ function setMap(index){
  art.map=loadArt('map/'+map.id+'/render');ui('mapname').textContent=map.name;say('到达 '+map.name+'！');
 }
 function persist(){try{localStorage.setItem(saveKey,JSON.stringify({level:game.level,exp:game.exp,nextExp:game.nextExp,hp:game.hp,maxHp:game.maxHp,mp:game.mp,maxMp:game.maxMp,atk:game.atk,def:game.def,gold:game.gold,kills:game.kills,classKey:game.classKey,branchIndex:game.branchIndex,jobName:game.jobName,skillName:game.skillName,mapIndex:game.mapIndex}))}catch(e){}}
-function restore(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){Object.assign(game,s);if(game.classKey){const c=classInfo[game.classKey];avatarItems=gear[game.classKey]+','+outfits;refreshAvatar();game.skillRange=c.range;game.skillMult=c.mult+(game.branchIndex>=0?.4:0);const branch=game.branchIndex>=0?game.branchIndex:0,skills=c.branchSkills[branch];game.skillName=game.level>=120?skills[3]:game.level>=70?skills[2]:game.branchIndex>=0?skills[1]:skills[0]}setMapForLevel(false)}}catch(e){}}
+function restore(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){Object.assign(game,s);if(game.classKey){const c=classInfo[game.classKey];avatarItems=gear[game.classKey]+','+outfits;refreshAvatar(!!c.twoHanded);game.skillRange=c.range;game.skillMult=c.mult+(game.branchIndex>=0?.4:0);const branch=game.branchIndex>=0?game.branchIndex:0,skills=c.branchSkills[branch];game.skillName=game.level>=120?skills[3]:game.level>=70?skills[2]:game.branchIndex>=0?skills[1]:skills[0]}setMapForLevel(false)}}catch(e){}}
 function say(t){game.message=t;game.messageTime=3;ui('message').textContent=t}
 function updateUI(){
  ui('level').textContent='Lv.'+game.level;ui('job').textContent=game.jobName;
@@ -89,7 +89,7 @@ function onLevelUp(){
 function openModal(title,desc,choices){game.modal=true;ui('modal-title').textContent=title;ui('modal-desc').textContent=desc;const list=ui('modal-choices');list.innerHTML='';choices.forEach(choice=>{const b=document.createElement('button');b.className='job-choice';b.textContent=choice.label;b.addEventListener('click',choice.action);list.appendChild(b)});ui('job-modal').hidden=false}
 function closeModal(){game.modal=false;ui('job-modal').hidden=true}
 function showFirstJob(){openModal('第一次转职 · 选择职业','Lv.10 已达到。选择一条职业道路，之后的成长将沿着这条路线进行。',[{label:'战士 · 勇士部落',action:()=>chooseClass('warrior')},{label:'魔法师 · 魔法密林',action:()=>chooseClass('mage')},{label:'弓箭手 · 射手村',action:()=>chooseClass('bowman')},{label:'飞侠 · 废弃都市',action:()=>chooseClass('thief')}])}
-function chooseClass(key){const c=classInfo[key];game.classKey=key;game.branchIndex=-1;game.jobName=c.label;game.skillName=c.branchSkills[0][0];game.skillMult=c.mult;game.skillRange=c.range;game.atk+=3;avatarItems=gear[key]+','+outfits;refreshAvatar();closeModal();setMapForLevel(true);say('转职成为'+c.label+'！前往'+c.town+'附近的练级场。');persist()}
+function chooseClass(key){const c=classInfo[key];game.classKey=key;game.branchIndex=-1;game.jobName=c.label;game.skillName=c.branchSkills[0][0];game.skillMult=c.mult;game.skillRange=c.range;game.atk+=3;avatarItems=gear[key]+','+outfits;refreshAvatar(!!c.twoHanded);closeModal();setMapForLevel(true);say('转职成为'+c.label+'！前往'+c.town+'附近的练级场。');persist()}
 function showSecondJob(){const c=classInfo[game.classKey];openModal('第二次转职 · 选择分支','选择专精方向。这个选择会决定三转和四转职业。',c.branch.map((name,index)=>({label:name,action:()=>chooseBranch(index)})))}
 function chooseBranch(index){const c=classInfo[game.classKey];game.branchIndex=index;game.jobName=c.branch[index];game.skillName=c.branchSkills[index][1];game.atk+=4;game.skillMult=c.mult+.4;closeModal();setMapForLevel(true);say('二转完成：'+game.jobName+'！解锁 '+game.skillName);persist()}
 function setMapForLevel(showMessage){
@@ -140,7 +140,7 @@ function bindControls(){
  window.addEventListener('keyup',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=false;if(['ArrowRight','d','D'].includes(e.key))keys.right=false;if(['ArrowUp','w','W',' '].includes(e.key))keys.jump=false});
  window.addEventListener('blur',()=>{keys.left=keys.right=keys.up=keys.down=keys.jump=false});
 }
-ui('reset').addEventListener('click',()=>{if(confirm('确定重新开始？当前角色进度会重置。')){localStorage.removeItem(saveKey);game=fresh();avatarItems='1302000,'+outfits;refreshAvatar();setMap(0);updateUI();say('新的冒险开始了！')}});
+ui('reset').addEventListener('click',()=>{if(confirm('确定重新开始？当前角色进度会重置。')){localStorage.removeItem(saveKey);game=fresh();avatarItems='1302000,'+outfits;refreshAvatar(false);setMap(0);updateUI();say('新的冒险开始了！')}});
 function loop(t){const dt=Math.min(.04,(t-(loop.last||t))/1000||0);loop.last=t;update(dt);frame();requestAnimationFrame(loop)}
 game=fresh();setMap(0);restore();bindControls();updateUI();requestAnimationFrame(loop);
 })();
