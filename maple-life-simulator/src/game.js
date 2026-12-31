@@ -284,7 +284,7 @@ function skill(){
  const hitList=isDoubleThrow?candidates.slice(0,1):candidates;
  for(const m of hitList){
   const damage=Math.round(game.atk*game.skillMult);
-  m.hp-=damage;count++;
+  m.hp-=isDoubleThrow?damage*2:damage;count++;
   if(isDoubleThrow){
    game.skillEffects=game.skillEffects||[];
    for(let n=0;n<2;n++)game.skillEffects.push({x:game.x+game.face*12,y:game.y-48-n*7,tx:m.x,ty:m.y-28,life:.24+n*.07,maxLife:.24+n*.07});
