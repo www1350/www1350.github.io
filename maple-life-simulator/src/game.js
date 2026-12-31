@@ -7,9 +7,9 @@ function loadArt(path){const image=new Image();image.decoding='async';image.oner
 const art={
  map:loadArt('map/104000001/render'),
  player:{
-  stand:loadArt('Character/2000/0/stand1/0'),
-  walk:[0,1,2,3].map(i=>loadArt('Character/2000/0/walk1/'+i)),
-  attack:[0,1,2,3].map(i=>loadArt('Character/2000/0/attack1/'+i))
+  stand:loadArt('Character/2000/1302000,1040002,1060002,1072001,30000,20000/stand1/0'),
+  walk:[0,1,2,3].map(i=>loadArt('Character/2000/1302000,1040002,1060002,1072001,30000,20000/walk1/'+i)),
+  attack:[0,1,2,3].map(i=>loadArt('Character/2000/1302000,1040002,1060002,1072001,30000,20000/attack1/'+i))
  },
  snail:loadArt('mob/100100/render/animated/stand'),
  blueSnail:loadArt('mob/100101/render/animated/stand'),
