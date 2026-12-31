@@ -5,6 +5,35 @@ const keys={left:false,right:false,up:false,down:false,jump:false};const ui=id=>
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function loadArt(path){const image=new Image();image.decoding='async';image.onerror=()=>{if(!image.dataset.fallback){image.dataset.fallback='1';image.src='https://maplestory.io/api/GMS/83/'+path}};image.src='https://maplestory.io/api/CMS/148/'+path;return image}
 const mobs={
+ snail:{id:100100,name:'蜗牛',level:1,hp:8,exp:3,atk:2,item:4000019},
+ blueSnail:{id:100101,name:'蓝蜗牛',level:2,hp:15,exp:4,atk:3,item:4000000},
+ redSnail:{id:130101,name:'红蜗牛',level:4,hp:40,exp:8,atk:4,item:4000018},
+ shroom:{id:120100,name:'蘑菇仔',level:2,hp:20,exp:5,atk:3,item:4000001},
+ orangeMushroom:{id:1210102,name:'花蘑菇',level:8,hp:80,exp:15,atk:5,item:4000002},
+ blueMushroom:{id:2220100,name:'蓝蘑菇',level:20,hp:350,exp:32,atk:12,item:4000006},
+ slime:{id:210100,name:'绿水灵',level:6,hp:50,exp:10,atk:5,item:4000016},
+ stump:{id:130100,name:'木妖',level:4,hp:40,exp:8,atk:4,item:4000003},
+ darkStump:{id:1110101,name:'黑木妖',level:10,hp:250,exp:18,atk:6,item:4000003},
+ ribbonPig:{id:1210101,name:'漂漂猪',level:10,hp:172,exp:19,atk:8,item:4000021},
+ greenMushroom:{id:1110100,name:'绿蘑菇',level:15,hp:250,exp:26,atk:8,item:4000004},
+ octopus:{id:1120100,name:'三眼章鱼',level:12,hp:200,exp:23,atk:7,item:4000005},
+ axeStump:{id:1130100,name:'斧木妖',level:17,hp:300,exp:30,atk:9,item:4000003},
+ darkAxeStump:{id:2130100,name:'黑斧木妖',level:22,hp:550,exp:38,atk:11,item:4000003},
+ thornMushroom:{id:2110200,name:'刺蘑菇',level:22,hp:300,exp:35,atk:12,item:4000015},
+ lupin:{id:3210800,name:'猴子',level:37,hp:1500,exp:77,atk:15,item:4003004},
+ noSoulMonkey:{id:4230101,name:'无魂猴',level:40,hp:1800,exp:90,atk:18,item:4000031},
+ pig:{id:1210100,name:'猪猪',level:7,hp:75,exp:15,atk:7,item:4000017},
+ wildBoar:{id:2230102,name:'野猪',level:25,hp:550,exp:42,atk:14,item:4000017},
+ ironHog:{id:4230103,name:'铁甲猪',level:42,hp:2200,exp:99,atk:20,item:4000017},
+ fireBoar:{id:3210100,name:'火野猪',level:32,hp:1000,exp:60,atk:18,item:4000024},
+ witch:{id:5300100,name:'巫婆',level:55,hp:4000,exp:175,atk:28,item:4000041}
+}()=>{'use strict';
+const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+const W=960,H=540,GROUND=444,world={width:1800,camera:0};
+const keys={left:false,right:false,up:false,down:false,jump:false};const ui=id=>document.getElementById(id),saveKey='maple-field-save-v2';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function loadArt(path){const image=new Image();image.decoding='async';image.onerror=()=>{if(!image.dataset.fallback){image.dataset.fallback='1';image.src='https://maplestory.io/api/GMS/83/'+path}};image.src='https://maplestory.io/api/CMS/148/'+path;return image}
+const mobs={
  snail:{id:100100,name:'蜗牛',level:1,hp:45,exp:2,atk:2,item:4000019},
  blueSnail:{id:100101,name:'蓝蜗牛',level:2,hp:51,exp:4,atk:3,item:4000000},
  redSnail:{id:130101,name:'红蜗牛',level:4,hp:68,exp:8,atk:4,item:4000018},
@@ -33,8 +62,8 @@ const art={map:loadArt('map/104000100/render'),stand:null,walk:[],attack:[]};
 function refreshAvatar(twoHanded=false){const base='Character/2000/'+avatarItems+'/',stand=twoHanded?'stand2':'stand1',walk=twoHanded?'walk2':'walk1';art.stand=loadArt(base+stand+'/0');art.walk=[0,1,2,3].map(i=>loadArt(base+walk+'/'+i));art.attack=[0,1,2,3].map(i=>loadArt(base+'attack1/'+i))}
 refreshAvatar();
 const classInfo={
- warrior:{label:'战士',town:'勇士部落',field:102020000,fieldName:'西部岩山 I',branch:['剑客','准骑士','枪战士'],third:['勇士','骑士','龙骑士'],fourth:['英雄','圣骑士','黑骑士'],skill:['强力攻击','群体攻击','斗气集中','葵花宝典'],branchSkills:[['强力攻击','群体攻击','斗气集中','葵花宝典'],['强力攻击','烈焰之剑','寒冰之剑','圣灵之剑'],['强力攻击','精准枪','龙之献祭','龙咆哮']],weapon:1302000,range:105,mult:2.3,maps:[102020000,102020300,102030100,102030400],mapNames:['西部岩山 I','西部岩山 IV','野生猪猪的领土','灰烬之地']},
- mage:{label:'魔法师',town:'魔法密林',field:101020000,fieldName:'接近风的地方',branch:['火毒巫师','冰雷巫师','牧师'],third:['火毒魔法师','冰雷魔法师','祭司'],fourth:['火毒魔导师','冰雷魔导师','主教'],skill:['魔法双击','火焰箭','冰冻术','魔法闪耀'],branchSkills:[['魔法双击','火焰箭','末日烈焰','火流星'],['魔法双击','冰冻术','落雷枪','冰河锁链'],['魔法双击','群体治愈','圣光','圣龙召唤']],weapon:1372000,range:250,mult:2.6,maps:[101020000,100040000,101010000,101030000],mapNames:['接近风的地方','魔法森林南部','发光森林通道','北部森林：巨大的树']},
+ warrior:{label:'战士',town:'勇士部落',field:102010000,fieldName:'勇士村西入口',branch:['剑客','准骑士','枪战士'],third:['勇士','骑士','龙骑士'],fourth:['英雄','圣骑士','黑骑士'],skill:['强力攻击','群体攻击','斗气集中','葵花宝典'],branchSkills:[['强力攻击','群体攻击','斗气集中','葵花宝典'],['强力攻击','烈焰之剑','寒冰之剑','圣灵之剑'],['强力攻击','精准枪','龙之献祭','龙咆哮']],weapon:1302000,range:105,mult:2.3,maps:[102010000,101030000,106000100,106000101],mapNames:['勇士村西入口','勇士部落东部','幽深的峡谷Ⅱ','火焰之地Ⅰ']},
+ mage:{label:'魔法师',town:'魔法密林',field:100040000,fieldName:'魔法森林南部',branch:['火毒巫师','冰雷巫师','牧师'],third:['火毒魔法师','冰雷魔法师','祭司'],fourth:['火毒魔导师','冰雷魔导师','主教'],skill:['魔法双击','火焰箭','冰冻术','魔法闪耀'],branchSkills:[['魔法双击','火焰箭','末日烈焰','火流星'],['魔法双击','冰冻术','落雷枪','冰河锁链'],['魔法双击','群体治愈','圣光','圣龙召唤']],weapon:1372000,range:250,mult:2.6,maps:[100040000,100040110,100040105,100040106],mapNames:['魔法森林南部','树林的底层','巫婆森林Ⅰ','巫婆森林Ⅱ']},
  bowman:{label:'弓箭手',town:'射手村',field:100010000,fieldName:'射手村西部山丘',branch:['猎人','弩弓手'],third:['射手','游侠'],fourth:['神射手','箭神'],skill:['断魂箭','爆炸箭','烈火箭','暴风箭雨'],branchSkills:[['断魂箭','爆炸箭','烈火箭','暴风箭雨'],['断魂箭','穿透箭','升龙弩','神弩']],weapon:1452000,range:260,mult:2.5,twoHanded:true,maps:[100010000,100020000,100030000,100030000],mapNames:['射手村东部小山','射手村东部草丛','射手村东部树林','射手村东部树林']},
  thief:{label:'飞侠',town:'废弃都市',field:103010000,fieldName:'废弃都市施工现场',branch:['刺客','侠客'],third:['无影人','独行客'],fourth:['隐士','侠盗'],skill:['双飞斩','诅咒术','影分身','三飞闪'],branchSkills:[['双飞斩','驱逐','影分身','三飞闪'],['双刀斩','回旋斩','落叶斩','暗杀']],weapon:1472000,range:250,mult:2.7,maps:[103010000,103010001,103020000,103030000],mapNames:['废都南方工地','坠落主义','逆恩森林Ⅰ','废都森林 I']}
 };
@@ -47,11 +76,10 @@ const mapStages=[
 ];
 let game;
 function createMonsters(map){
- if(!map||!map.mobs)return [];
+ if(!map||!map.mobs||map.town)return [];
  const result=[];
- for(let i=0;i<7;i++){const type=map.mobs[i%map.mobs.length],base=mobs[type];if(!base)continue;
-  const factor=1+Math.max(0,map.level-base.level)*.08,exp=Math.round(base.exp*Math.max(1,Math.round(map.level/10))),x=340+i*215;
-  result.push({type,x,homeX:x,y:GROUND,hp:Math.round(base.hp*factor),max:Math.round(base.hp*factor),exp,dir:i%2?1:-1,cd:0,respawn:0,alive:true});
+ for(let i=0;i<7;i++){const type=map.mobs[i%map.mobs.length],base=mobs[type];if(!base)continue;const x=340+i*215;
+  result.push({type,x,homeX:x,y:GROUND,hp:base.hp,max:base.hp,exp:base.exp,dir:i%2?1:-1,cd:0,respawn:0,alive:true});
  }return result;
 }
 function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
@@ -82,7 +110,7 @@ function drawPlayer(){const moving=Math.abs(game.vx)>5,attacking=game.attackCd>.
 function drawMonster(m){if(!m.alive)return;drawSprite(mobArt[mobs[m.type].id],m.x-world.camera,m.y,58,56,m.dir<0);const x=m.x-world.camera;rect(x-23,m.y-61,46,5,'#243b4d');rect(x-22,m.y-60,44*m.hp/m.max,3,'#dc4c55')}
 function drawDrops(){for(const d of game.drops)drawSprite(items[d.item],d.x-world.camera,d.y+10,24,24)}
 function frame(){drawBackground();for(const m of game.monsters)drawMonster(m);drawDrops();drawPlayer();if(game.attackCd>.28){ctx.strokeStyle='#fff2a1';ctx.lineWidth=5;ctx.beginPath();ctx.arc(game.x-world.camera+game.face*35,game.y-48,25,-1.15,1.15);ctx.stroke()}}
-function processLevelUps(){while(game.exp>=game.nextExp&&game.level<120&&!game.modal){game.exp-=game.nextExp;game.level++;game.nextExp+=game.level<10?4:game.level<30?12:game.level<70?25:45;game.maxHp+=5;game.maxMp+=3;game.hp=game.maxHp;game.mp=game.maxMp;game.atk+=1;onLevelUp();if(game.modal)break}}
+function processLevelUps(){while(game.exp>=game.nextExp&&game.level<120&&!game.modal){game.exp-=game.nextExp;game.level++;game.nextExp+=game.level<10?3:game.level<30?6:game.level<70?10:15;game.maxHp+=5;game.maxMp+=3;game.hp=game.maxHp;game.mp=game.maxMp;game.atk+=1;onLevelUp();if(game.modal)break}}
 function awardExp(value){if(game.level>=120)return;game.exp+=value;processLevelUps();persist()}
 function onLevelUp(){
  say('升级！现在 Lv.'+game.level);
@@ -101,7 +129,7 @@ function setMapForLevel(showMessage){
  let idx=0;if(game.level>=120)idx=4;else if(game.level>=70)idx=3;else if(game.level>=30)idx=2;else if(game.level>=10)idx=1;
  if(game.classKey){const c=classInfo[game.classKey],names=c.mapNames;
   const classMobs={
-   warrior:[['redSnail','stump','axeStump'],['wildBoar','darkAxeStump','lupin','axeStump'],['ironHog'],['fireBoar']],
+   warrior:[['blueSnail','redSnail','stump','darkStump','greenMushroom','axeStump'],['snail','blueSnail','stump','redSnail','darkStump','greenMushroom','axeStump','darkAxeStump'],['darkStump','axeStump','darkAxeStump','pig','fireBoar'],['darkAxeStump','fireBoar']],
    mage:[['slime'],['snail','stump','slime','greenMushroom','axeStump'],['greenMushroom','slime'],['greenMushroom','slime']],
    bowman:[['blueSnail','shroom','redSnail','slime','orangeMushroom','ribbonPig'],['pig','orangeMushroom'],['snail','blueSnail','shroom','redSnail','slime','pig','ribbonPig','orangeMushroom','blueMushroom'],['blueSnail','shroom','redSnail','slime','pig','ribbonPig','orangeMushroom','blueMushroom']],
    thief:[['slime','redSnail','orangeMushroom','octopus'],['octopus','blueMushroom'],['blueSnail','shroom','redSnail','slime','pig','ribbonPig','orangeMushroom','blueMushroom','ironHog'],['blueSnail','shroom','redSnail','slime','pig','ribbonPig','orangeMushroom']]
