@@ -29,7 +29,7 @@ const mobArt={},items={};
 Object.values(mobs).forEach(m=>{mobArt[m.id]=loadArt('mob/'+m.id+'/render/animated/stand');items[m.item]=loadArt('item/'+m.item+'/icon')});
 const gear={warrior:1302000,mage:1372000,bowman:1452000,thief:1472000},outfits='1040002,1060002,1072001,30000,20000';
 let avatarItems='1302000,'+outfits;
-const art={map:loadArt('map/104010000/render'),stand:null,walk:[],attack:[]};
+const art={map:loadArt('map/104000100/render'),stand:null,walk:[],attack:[]};
 function refreshAvatar(twoHanded=false){const base='Character/2000/'+avatarItems+'/',stand=twoHanded?'stand2':'stand1',walk=twoHanded?'walk2':'walk1';art.stand=loadArt(base+stand+'/0');art.walk=[0,1,2,3].map(i=>loadArt(base+walk+'/'+i));art.attack=[0,1,2,3].map(i=>loadArt(base+'attack1/'+i))}
 refreshAvatar();
 const classInfo={
@@ -39,7 +39,7 @@ const classInfo={
  thief:{label:'飞侠',town:'废弃都市',field:103010000,fieldName:'废弃都市施工现场',branch:['刺客','侠客'],third:['无影人','独行客'],fourth:['隐士','侠盗'],skill:['双飞斩','诅咒术','影分身','三飞闪'],branchSkills:[['双飞斩','驱逐','影分身','三飞闪'],['双刀斩','回旋斩','落叶斩','暗杀']],weapon:1472000,range:250,mult:2.7,maps:[103010000,103010001,103020000,103030000],mapNames:['废都南方工地','坠落主义','逆恩森林Ⅰ','废都森林 I']}
 };
 const mapStages=[
- {id:104010000,name:'明珠港郊外',mobs:['snail','blueSnail'],level:1},
+ {id:104000100,name:'明珠港郊外',mobs:['snail','blueSnail'],level:1},
  {id:0,name:'职业训练场',mobs:['slime'],level:10},
  {id:0,name:'进阶练级场',mobs:['pig','wildBoar'],level:30},
  {id:0,name:'高级练级场',mobs:['slime','greenMushroom','orangeMushroom'],level:70},
@@ -54,7 +54,7 @@ function createMonsters(map){
   result.push({type,x,homeX:x,y:GROUND,hp:Math.round(base.hp*factor),max:Math.round(base.hp*factor),exp,dir:i%2?1:-1,cd:0,respawn:0,alive:true});
  }return result;
 }
-function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104010000,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
+function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
 function setMap(index){
  const map=mapStages[index]||mapStages[0];game.mapIndex=index;game.mapId=map.id;game.mapName=map.name;
  game.monsters=createMonsters(map);game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;world.camera=0;
