@@ -1,6 +1,7 @@
 (()=>{'use strict';
 const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
 const W=960,H=540,GROUND=444,world={width:1800,camera:0};
+let mapPhysics={platforms:[],bounds:{x:0,y:0,width:1800,height:540},spawnPoints:[]};
 const keys={left:false,right:false,up:false,down:false,jump:false};const ui=id=>document.getElementById(id),saveKey='maple-field-save-v2';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function loadArt(path){const image=new Image();image.decoding='async';image.onerror=()=>{if(!image.dataset.fallback){image.dataset.fallback='1';image.src='https://maplestory.io/api/GMS/83/'+path}};image.src='https://maplestory.io/api/CMS/148/'+path;return image}
@@ -49,29 +50,57 @@ const mapStages=[
  {id:0,name:'精英练级场',mobs:['wildBoar','ironHog','darkAxeStump'],level:120}
 ];
 let game;
+function readField(obj,...names){for(const name of names){if(obj&&obj[name]!==undefined&&obj[name]!==null)return obj[name]}return undefined}
+function mapBounds(data){
+ const b=readField(data,'vrBounds','VRBounds','bounds','Bounds')||{};
+ return {x:Number(readField(b,'x','X'))||0,y:Number(readField(b,'y','Y'))||0,width:Number(readField(b,'width','Width'))||Number(readField(data,'width','Width'))||1800,height:Number(readField(b,'height','Height'))||Number(readField(data,'height','Height'))||540};
+}
+function mapPoint(x,y,bounds){return {x:(Number(x)-bounds.x)*world.width/bounds.width,y:(Number(y)-bounds.y)*H/bounds.height}}
+function footholdY(fh,x){const x1=Number(readField(fh,'x1','X1')),x2=Number(readField(fh,'x2','X2')),y1=Number(readField(fh,'y1','Y1')),y2=Number(readField(fh,'y2','Y2'));if(!Number.isFinite(x1+x2+y1+y2))return NaN;return x2===x1?y1:y1+(y2-y1)*(x-x1)/(x2-x1)}
 function createMonsters(map,spawnPoints=null){
- if(!map||!map.mobs||map.town||!Array.isArray(spawnPoints)||!spawnPoints.length)return [];
- const result=[];const allowed=new Set(map.mobs);
- spawnPoints.filter(point=>allowed.has(point.type)).slice(0,12).forEach((point,i)=>{const base=mobs[point.type];if(!base)return;const x=clamp(point.x,55,world.width-55),y=clamp(point.y,80,H-24);result.push({type:point.type,x,homeX:x,minX:Math.max(45,x-64),maxX:Math.min(world.width-45,x+64),y,hp:base.hp,max:base.hp,exp:base.exp,dir:i%2?1:-1,cd:0,respawn:0,alive:true})});
+ if(!map||!map.mobs||map.town)return [];
+ const points=Array.isArray(spawnPoints)?spawnPoints:[];
+ const result=[];points.filter(point=>map.mobs.includes(point.type)).slice(0,18).forEach((point,i)=>{
+  const base=mobs[point.type];if(!base)return;const x=clamp(point.x,35,world.width-35),platform=point.platform;
+  const y=Number.isFinite(point.y)?point.y:(platform?platform.yAt(x):GROUND);
+  result.push({type:point.type,x,homeX:x,minX:Math.max(25,platform?platform.x1:x-64),maxX:Math.min(world.width-25,platform?platform.x2:x+64),y,platformId:platform?.id??null,hp:base.hp,max:base.hp,exp:base.exp,dir:i%2?1:-1,cd:0,respawn:0,alive:true});
+ });
  return result;
 }
 const mapSpawnCache=new Map();let mapLoadToken=0;
 async function getMapSpawnPoints(mapId,map){
  if(mapSpawnCache.has(mapId))return mapSpawnCache.get(mapId);
- const versions=['CMS/148','GMS/83'];let data=null;
- for(const version of versions){try{const response=await fetch('https://maplestory.io/api/'+version+'/map/'+mapId,{mode:'cors'});if(response.ok){data=await response.json();break}}catch(e){}}
+ let data=null;
+ for(const version of ['CMS/148','GMS/83']){try{const response=await fetch('https://maplestory.io/api/'+version+'/map/'+mapId,{mode:'cors'});if(response.ok){data=await response.json();break}}catch(e){}}
  if(!data)return [];
- const mapData=data.map||data;const life=Array.isArray(mapData.life)?mapData.life:[];
+ const mapData=readField(data,'map','Map')||data;
+ const bounds=mapBounds(mapData);
+ const rawFootholds=readField(mapData,'footholds','Footholds')||{};
+ const footholdValues=Array.isArray(rawFootholds)?rawFootholds:Object.entries(rawFootholds).map(([id,value])=>({id,...value}));
+ const platforms=footholdValues.map(fh=>{
+  const id=Number(readField(fh,'id','Id')??fh.key),x1=Number(readField(fh,'x1','X1')),x2=Number(readField(fh,'x2','X2')),y1=Number(readField(fh,'y1','Y1')),y2=Number(readField(fh,'y2','Y2'));
+  if(!Number.isFinite(x1+x2+y1+y2))return null;
+  const a=mapPoint(x1,y1,bounds),b=mapPoint(x2,y2,bounds);
+  return {id,x1:Math.min(a.x,b.x),x2:Math.max(a.x,b.x),yAt(rawX){const raw=rawX*bounds.width/world.width+bounds.x;return mapPoint(raw,footholdY(fh,raw),bounds).y},raw:fh};
+ }).filter(Boolean);
+ const byFh=new Map(platforms.map(p=>[p.id,p]));
+ mapPhysics={platforms,bounds,spawnPoints:[]};
+ const rawMobs=readField(mapData,'mobs','Mobs')||[];
+ const mobList=Array.isArray(rawMobs)?rawMobs:Object.values(rawMobs);
  const byId=new Map(Object.entries(mobs).map(([key,value])=>[Number(value.id),key]));
  const configured=new Set((map.mobs||[]).map(key=>mobs[key]?.id).filter(Boolean));
- const candidates=life.filter(item=>{const kind=String(item.type||item.lifeType||'').toLowerCase();const id=Number(item.id||item.mobId||item.templateId);return (kind==='mob'||kind==='m'||kind.includes('monster')||configured.has(id))&&byId.has(id)});
- const selected=candidates.filter(item=>configured.has(Number(item.id||item.mobId||item.templateId)));
- const source=selected.length?selected:candidates;
- const mapSize=mapData.mapSize||mapData.size||mapData.minimapSize||mapData.minimap||{};
- const imageWidth=art.map.naturalWidth||900,imageHeight=art.map.naturalHeight||520;
- const mapWidth=Number(mapSize.width||mapSize.x||mapData.width)||imageWidth;
- const mapHeight=Number(mapSize.height||mapSize.y||mapData.height)||imageHeight;
- const points=source.map(item=>{const p=item.position||item.pos||item;const id=Number(item.id||item.mobId||item.templateId);return {type:byId.get(id),x:Number(p.x)*world.width/mapWidth,y:Number(p.y)*H/mapHeight}}).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
+ const points=mobList.map(item=>{
+  const id=Number(readField(item,'id','Id','mobId','templateId')),type=byId.get(id);
+  if(!type||!configured.has(id))return null;
+  const rawX=Number(readField(item,'x','X','positionX')),rawY=Number(readField(item,'y','Y','positionY'));
+  if(!Number.isFinite(rawX+rawY))return null;
+  const pos=mapPoint(rawX,rawY,bounds),fhId=Number(readField(item,'footholdId','FootholdId','fh','FH'));
+  let platform=byFh.get(fhId);
+  if(!platform)platform=platforms.filter(p=>pos.x>=p.x1-4&&pos.x<=p.x2+4&&p.yAt(pos.x)>=pos.y-12).sort((a,b)=>a.yAt(pos.x)-b.yAt(pos.x))[0];
+  const y=platform?platform.yAt(pos.x):pos.y;
+  return {type,x:pos.x,y,platform};
+ }).filter(Boolean);
+ mapPhysics.spawnPoints=points;
  mapSpawnCache.set(mapId,points);return points;
 }
 function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,attackAnim:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
