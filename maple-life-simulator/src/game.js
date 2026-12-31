@@ -250,10 +250,14 @@ function drawBackground(){
   const bounds=mapPhysics.bounds;
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
   const scale=world.width/bounds.width;
-  for(const entry of art.mapLayers){const image=entry.image;if(image.complete&&image.naturalWidth)ctx.drawImage(image,-world.camera,-world.cameraY,image.naturalWidth*scale,image.naturalHeight*scale)}
+  for(const entry of art.mapLayers){
+   const image=entry.image;if(!image.complete||!image.naturalWidth)continue;
+   if(entry.fullMap)ctx.drawImage(image,-world.camera,-world.cameraY,world.width,world.mapHeight||image.naturalHeight*scale);
+   else ctx.drawImage(image,-world.camera,-world.cameraY,image.naturalWidth*scale,image.naturalHeight*scale);
+  }
   ctx.restore();
- }else{ctx.fillStyle='#416d87';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('正在载入 '+game.mapName+' …',W/2,H/2)}
- // 只绘制原版地图背景。Footholds 仅用于物理碰撞，绝不绘制成自制台子。
+ }else{ctx.fillStyle='#416d87';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('地图背景加载失败，正在使用练级场',W/2,H/2)}
+ // 原版整图按地图物理边界缩放；Footholds 仅用于碰撞，不额外绘制。
 }
 function drawSprite(image,x,feetY,scale=0.72,flip=false){if(!image||!image.complete||!image.naturalWidth)return false;const w=image.naturalWidth*scale,h=image.naturalHeight*scale;ctx.save();if(flip){ctx.translate(x,0);ctx.scale(-1,1);ctx.drawImage(image,-w/2,feetY-h,w,h)}else ctx.drawImage(image,x-w/2,feetY-h,w,h);ctx.restore();return true}
 function drawPlayer(){const ready=image=>!!(image&&image.complete&&image.naturalWidth>0);const moving=Math.abs(game.vx)>5;let image;if(game.skillAnim>0){const progress=1-game.skillAnim/.42,index=Math.min(art.skill.length-1,Math.floor(progress*art.skill.length));image=art.skill[index];if(!ready(image))image=art.skill.find(ready)}else if(game.attackAnim>0){const progress=1-game.attackAnim/.42;const index=Math.min(art.attack.length-1,Math.floor(progress*art.attack.length));image=art.attack[index];if(!ready(image))image=art.attack.find(ready)}else image=moving?art.walk[Math.floor(game.frame*10)%art.walk.length]:art.stand;if(!ready(image))image=ready(art.stand)?art.stand:(art.walk.find(ready)||null);if(!drawSprite(image,game.x-world.camera,game.y-world.cameraY,0.72,game.face>0)){const x=game.x-world.camera,screenY=game.y-world.cameraY;ctx.fillStyle='#315cba';ctx.fillRect(x-10,screenY-38,20,28);ctx.fillStyle='#f1c6a0';ctx.beginPath();ctx.arc(x,screenY-46,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('初心者',x,screenY-60)}}
