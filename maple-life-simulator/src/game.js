@@ -53,7 +53,7 @@ function createMonsters(map){
  if(!map||!map.mobs||map.town)return [];
  const result=[];
  for(let i=0;i<7;i++){const type=map.mobs[i%map.mobs.length],base=mobs[type];if(!base)continue;const x=340+i*215;
-  result.push({type,x,homeX:x,y:GROUND,hp:base.hp,max:base.hp,exp:base.exp,dir:i%2?1:-1,cd:0,respawn:0,alive:true});
+  result.push({type,x,homeX:x,minX:Math.max(90,x-72),maxX:Math.min(world.width-90,x+72),y:GROUND,hp:base.hp,max:base.hp,exp:base.exp,dir:i%2?1:-1,cd:0,respawn:0,alive:true});
  }return result;
 }
 function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
@@ -133,7 +133,7 @@ function update(dt){
  if((keys.jump||keys.up)&&game.onGround){game.vy=-430;game.onGround=false}game.vy+=1000*dt;game.y+=game.vy*dt;if(game.y>=GROUND){game.y=GROUND;game.vy=0;game.onGround=true}
  game.x=clamp(game.x+game.vx*dt,45,Math.max(80,world.width-55));
  if(pendingAttack){attack();pendingAttack=false}if(pendingSkill){skill();pendingSkill=false}if(game.modal){updateUI();return}
- for(const m of game.monsters){if(!m.alive){m.respawn-=dt;if(m.respawn<=0){m.alive=true;m.hp=m.max;m.x=m.homeX;m.cd=0}continue}m.cd=Math.max(0,m.cd-dt);const dx=game.x-m.x;if(Math.abs(dx)<190){m.dir=Math.sign(dx)||m.dir;m.x+=m.dir*28*dt;if(Math.abs(dx)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}else{m.x+=m.dir*15*dt;if(m.x<240||m.x>world.width-100)m.dir*=-1}}
+ for(const m of game.monsters){if(!m.alive){m.respawn-=dt;if(m.respawn<=0){m.alive=true;m.hp=m.max;m.x=m.homeX;m.y=GROUND;m.dir=m.homeX>world.width/2?-1:1;m.cd=0}continue}m.cd=Math.max(0,m.cd-dt);m.x+=m.dir*12*dt;if(m.x<=m.minX){m.x=m.minX;m.dir=1}else if(m.x>=m.maxX){m.x=m.maxX;m.dir=-1}if(Math.abs(game.x-m.x)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}
  for(const d of game.drops){if(!d.got&&Math.abs(d.x-game.x)<35){d.got=true;game.gold+=3;say('拾取掉落物，金币 +3');persist()}}game.drops=game.drops.filter(d=>!d.got);
  world.camera=clamp(game.x-W*.43,0,Math.max(0,world.width-W));updateUI();
 }
