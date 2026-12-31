@@ -50,14 +50,9 @@ const mapStages=[
 ];
 let game;
 function createMonsters(map,spawnPoints=null){
- if(!map||!map.mobs||map.town)return [];
- const result=[];
- if(Array.isArray(spawnPoints)&&spawnPoints.length){
-  spawnPoints.slice(0,12).forEach((point,i)=>{const base=mobs[point.type];if(!base)return;const x=clamp(point.x,55,world.width-55),y=clamp(point.y,90,H-24);result.push({type:point.type,x,homeX:x,minX:Math.max(45,x-64),maxX:Math.min(world.width-45,x+64),y,hp:base.hp,max:base.hp,exp:base.exp,dir:i%2?1:-1,cd:0,respawn:0,alive:true})});
-  if(result.length)return result;
- }
- const fallbackY=GROUND;
- for(let i=0;i<7;i++){const type=map.mobs[i%map.mobs.length],base=mobs[type];if(!base)continue;const x=340+i*215;result.push({type,x,homeX:x,minX:Math.max(90,x-72),maxX:Math.min(world.width-90,x+72),y:fallbackY,hp:base.hp,max:base.hp,exp:base.exp,dir:i%2?1:-1,cd:0,respawn:0,alive:true});}
+ if(!map||!map.mobs||map.town||!Array.isArray(spawnPoints)||!spawnPoints.length)return [];
+ const result=[];const allowed=new Set(map.mobs);
+ spawnPoints.filter(point=>allowed.has(point.type)).slice(0,12).forEach((point,i)=>{const base=mobs[point.type];if(!base)return;const x=clamp(point.x,55,world.width-55),y=clamp(point.y,80,H-24);result.push({type:point.type,x,homeX:x,minX:Math.max(45,x-64),maxX:Math.min(world.width-45,x+64),y,hp:base.hp,max:base.hp,exp:base.exp,dir:i%2?1:-1,cd:0,respawn:0,alive:true})});
  return result;
 }
 const mapSpawnCache=new Map();let mapLoadToken=0;
@@ -66,16 +61,16 @@ async function getMapSpawnPoints(mapId,map){
  const versions=['CMS/148','GMS/83'];let data=null;
  for(const version of versions){try{const response=await fetch('https://maplestory.io/api/'+version+'/map/'+mapId,{mode:'cors'});if(response.ok){data=await response.json();break}}catch(e){}}
  if(!data)return [];
- const life=Array.isArray(data.life)?data.life:(Array.isArray(data.map?.life)?data.map.life:[]);
+ const mapData=data.map||data;const life=Array.isArray(mapData.life)?mapData.life:[];
  const byId=new Map(Object.entries(mobs).map(([key,value])=>[Number(value.id),key]));
  const configured=new Set((map.mobs||[]).map(key=>mobs[key]?.id).filter(Boolean));
  const candidates=life.filter(item=>{const kind=String(item.type||item.lifeType||'').toLowerCase();const id=Number(item.id||item.mobId||item.templateId);return (kind==='mob'||kind==='m'||kind.includes('monster')||configured.has(id))&&byId.has(id)});
  const selected=candidates.filter(item=>configured.has(Number(item.id||item.mobId||item.templateId)));
  const source=selected.length?selected:candidates;
- const mapSize=data.mapSize||data.size||data.minimap||{};
+ const mapSize=mapData.mapSize||mapData.size||mapData.minimapSize||mapData.minimap||{};
  const imageWidth=art.map.naturalWidth||900,imageHeight=art.map.naturalHeight||520;
- const mapWidth=Number(mapSize.width||mapSize.x||data.width)||imageWidth;
- const mapHeight=Number(mapSize.height||mapSize.y||data.height)||imageHeight;
+ const mapWidth=Number(mapSize.width||mapSize.x||mapData.width)||imageWidth;
+ const mapHeight=Number(mapSize.height||mapSize.y||mapData.height)||imageHeight;
  const points=source.map(item=>{const p=item.position||item.pos||item;const id=Number(item.id||item.mobId||item.templateId);return {type:byId.get(id),x:Number(p.x)*world.width/mapWidth,y:Number(p.y)*H/mapHeight}}).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
  mapSpawnCache.set(mapId,points);return points;
 }
@@ -84,7 +79,7 @@ function setMap(index){
  const map=mapStages[index]||mapStages[0];game.mapIndex=index;game.mapId=map.id;game.mapName=map.name;
  game.monsters=createMonsters(map);game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;world.camera=0;
  art.map=loadArt('map/'+map.id+'/render');ui('mapname').textContent=map.name;say('到达 '+map.name+'！');
- const token=++mapLoadToken;getMapSpawnPoints(map.id,map).then(points=>{if(token!==mapLoadToken||!points.length)return;game.monsters=createMonsters(map,points)});
+ const token=++mapLoadToken;game.monsters=[];getMapSpawnPoints(map.id,map).then(points=>{if(token!==mapLoadToken)return;game.monsters=createMonsters(map,points);if(!points.length)say('地图出生点数据暂不可用，已停止使用错误的统一地面刷怪。')}).catch(()=>{if(token===mapLoadToken)game.monsters=[]});
 }
 function persist(){try{localStorage.setItem(saveKey,JSON.stringify({level:game.level,exp:game.exp,nextExp:game.nextExp,hp:game.hp,maxHp:game.maxHp,mp:game.mp,maxMp:game.maxMp,atk:game.atk,def:game.def,gold:game.gold,kills:game.kills,classKey:game.classKey,branchIndex:game.branchIndex,jobName:game.jobName,skillName:game.skillName,mapIndex:game.mapIndex}))}catch(e){}}
 function restore(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){Object.assign(game,s);if(game.classKey){const c=classInfo[game.classKey];avatarItems=gear[game.classKey]+','+outfits;refreshAvatar(!!c.twoHanded,c.attackAction);game.skillRange=c.range;game.skillMult=c.mult+(game.branchIndex>=0?.4:0);const branch=game.branchIndex>=0?game.branchIndex:0,skills=c.branchSkills[branch];game.skillName=game.level>=120?skills[3]:game.level>=70?skills[2]:game.branchIndex>=0?skills[1]:skills[0];setMapForLevel(false);if(game.level>=30&&game.branchIndex===-1)showSecondJob()}else{setMap(0);if(game.level>=10)showFirstJob()}}}catch(e){}}
@@ -103,10 +98,10 @@ function drawBackground(){
  if(art.map.complete&&art.map.naturalWidth)ctx.drawImage(art.map,-world.camera,0,world.width,H)
  else{ctx.fillStyle='#416d87';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('正在载入 '+game.mapName+' …',W/2,H/2)}
 }
-function drawSprite(image,x,y,w,h,flip=false){if(!image||!image.complete||!image.naturalWidth)return false;ctx.save();if(flip){ctx.translate(x,y);ctx.scale(-1,1);ctx.drawImage(image,-w/2,-h,w,h)}else ctx.drawImage(image,x-w/2,y-h,w,h);ctx.restore();return true}
-function drawPlayer(){const ready=image=>!!(image&&image.complete&&image.naturalWidth>0);const moving=Math.abs(game.vx)>5;let image;if(game.attackAnim>0){const progress=1-game.attackAnim/.42;const index=Math.min(art.attack.length-1,Math.floor(progress*art.attack.length));image=art.attack[index];if(!ready(image))image=art.attack.find(ready)}else image=moving?art.walk[Math.floor(game.frame*10)%art.walk.length]:art.stand;if(!ready(image))image=ready(art.stand)?art.stand:(art.walk.find(ready)||null);drawSprite(image,game.x-world.camera,game.y,72,92,game.face>0)}
-function drawMonster(m){if(!m.alive)return;drawSprite(mobArt[mobs[m.type].id],m.x-world.camera,m.y,58,56,m.dir<0);const x=m.x-world.camera;rect(x-23,m.y-61,46,5,'#243b4d');rect(x-22,m.y-60,44*m.hp/m.max,3,'#dc4c55')}
-function drawDrops(){for(const d of game.drops)drawSprite(items[d.item],d.x-world.camera,d.y+10,24,24)}
+function drawSprite(image,x,feetY,scale=0.72,flip=false){if(!image||!image.complete||!image.naturalWidth)return false;const w=image.naturalWidth*scale,h=image.naturalHeight*scale;ctx.save();if(flip){ctx.translate(x,0);ctx.scale(-1,1);ctx.drawImage(image,-w/2,feetY-h,w,h)}else ctx.drawImage(image,x-w/2,feetY-h,w,h);ctx.restore();return true}
+function drawPlayer(){const ready=image=>!!(image&&image.complete&&image.naturalWidth>0);const moving=Math.abs(game.vx)>5;let image;if(game.attackAnim>0){const progress=1-game.attackAnim/.42;const index=Math.min(art.attack.length-1,Math.floor(progress*art.attack.length));image=art.attack[index];if(!ready(image))image=art.attack.find(ready)}else image=moving?art.walk[Math.floor(game.frame*10)%art.walk.length]:art.stand;if(!ready(image))image=ready(art.stand)?art.stand:(art.walk.find(ready)||null);drawSprite(image,game.x-world.camera,game.y,0.72,game.face>0)}
+function drawMonster(m){if(!m.alive)return;const image=mobArt[mobs[m.type].id];drawSprite(image,m.x-world.camera,m.y,0.72,m.dir<0);const x=m.x-world.camera;const h=image&&image.naturalHeight?image.naturalHeight*0.72:48;rect(x-23,m.y-h-9,46,5,'#243b4d');rect(x-22,m.y-h-8,44*m.hp/m.max,3,'#dc4c55')}
+function drawDrops(){for(const d of game.drops)drawSprite(items[d.item],d.x-world.camera,d.y+10,0.35)}
 function frame(){drawBackground();for(const m of game.monsters)drawMonster(m);drawDrops();drawPlayer();if(game.attackAnim>0){ctx.strokeStyle='#fff2a1';ctx.lineWidth=3;ctx.beginPath();ctx.arc(game.x-world.camera+game.face*30,game.y-48,22,-1.0,1.0);ctx.stroke()}}
 function processLevelUps(){while(game.exp>=game.nextExp&&game.level<120&&!game.modal){game.exp-=game.nextExp;game.level++;game.nextExp+=game.level<10?3:game.level<30?6:game.level<70?10:15;game.maxHp+=5;game.maxMp+=3;game.hp=game.maxHp;game.mp=game.maxMp;game.atk+=1;onLevelUp();if(game.modal)break}}
 function awardExp(value){if(game.level>=120)return;game.exp+=value;processLevelUps();persist()}
