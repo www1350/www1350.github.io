@@ -219,6 +219,12 @@ function setMap(index){
  game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;game.onGround=false;game.platformId=null;game.mapLoading=true;world.camera=0;world.cameraY=0;world.height=H;
  art.mapLayers=[];ui('mapname').textContent=map.name;say('到达 '+map.name+'！');
  const token=++mapLoadToken;mapPhysics={platforms:[],bounds:{x:0,y:0,width:world.width,height:H},spawnPoints:[],version:'CMS/148'};game.monsters=[];
+ // 明珠港首张地图固定使用本地物理场景，确保首次进入就有可见怪物，不受第三方 API 超时、跨域或图片裁切影响。
+ if(index===0){
+  mapPhysics=buildTrainingPlatforms();world.height=H;world.mapHeight=H;art.mapLayers=[];
+  game.monsters=createMonsters(map,[]);game.x=145;game.y=GROUND;game.vx=0;game.vy=0;game.onGround=true;game.platformId=0;game.mapLoading=false;
+  updateUI();return;
+ }
  getMapSpawnPoints(map.id,map).then(points=>{
   if(token!==mapLoadToken)return;
   game.monsters=createMonsters(map,points);
@@ -254,19 +260,22 @@ function updateUI(){
 }
 function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
 function drawBackground(){
+ // 初始地图使用本地绘制：背景、平台和碰撞坐标共用同一套世界坐标，不再依赖远端裁切图。
+ if(game.mapIndex===0){
+  const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#8fd8f0');sky.addColorStop(1,'#e2f3d2');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#b5dfad';ctx.beginPath();ctx.moveTo(0,355);ctx.quadraticCurveTo(180,250,360,350);ctx.quadraticCurveTo(560,245,760,350);ctx.quadraticCurveTo(870,300,960,350);ctx.lineTo(960,540);ctx.lineTo(0,540);ctx.fill();
+  for(let i=0;i<9;i++){const x=((i*247-world.camera*.22)%1120+1120)%1120-80,y=300+(i%3)*24;ctx.fillStyle='#8bc58a';ctx.fillRect(x-5,y,10,80);ctx.fillStyle=i%2?'#4eaa70':'#65b879';ctx.beginPath();ctx.arc(x,y-10,30,0,Math.PI*2);ctx.arc(x-19,y+8,22,0,Math.PI*2);ctx.arc(x+19,y+8,22,0,Math.PI*2);ctx.fill()}
+  ctx.fillStyle='rgba(255,255,255,.72)';for(let i=0;i<4;i++){const x=((i*310-world.camera*.12)%1100+1100)%1100-50,y=90+(i%2)*55;ctx.beginPath();ctx.arc(x,y,18,0,Math.PI*2);ctx.arc(x+22,y-7,24,0,Math.PI*2);ctx.arc(x+48,y,17,0,Math.PI*2);ctx.fill()}
+  for(const p of mapPhysics.platforms){const x=p.x1-world.camera,w=p.x2-p.x1,y=p.yAt((p.x1+p.x2)/2)-world.cameraY;if(x+w<0||x>W)continue;ctx.fillStyle='#805a3b';ctx.fillRect(x,y,w,18);ctx.fillStyle='#68b95c';ctx.fillRect(x,y,w,7);ctx.fillStyle='#a5d77b';ctx.fillRect(x,y,w,2);ctx.fillStyle='rgba(40,65,35,.18)';for(let k=12;k<w;k+=38)ctx.fillRect(x+k,y+9,13,2)}
+  return;
+ }
  ctx.fillStyle='#8fd3e8';ctx.fillRect(0,0,W,H);
  if(art.mapLayers.length){
-  const bounds=mapPhysics.bounds;
-  ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
+  const bounds=mapPhysics.bounds;ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
   const scale=world.width/bounds.width;
-  for(const entry of art.mapLayers){
-   const image=entry.image;if(!image.complete||!image.naturalWidth)continue;
-   if(entry.fullMap)ctx.drawImage(image,-world.camera,-world.cameraY,world.width,world.mapHeight||image.naturalHeight*scale);
-   else ctx.drawImage(image,-world.camera,-world.cameraY,image.naturalWidth*scale,image.naturalHeight*scale);
-  }
+  for(const entry of art.mapLayers){const image=entry.image;if(!image.complete||!image.naturalWidth)continue;if(entry.fullMap)ctx.drawImage(image,-world.camera,-world.cameraY,world.width,world.mapHeight||image.naturalHeight*scale);else ctx.drawImage(image,-world.camera,-world.cameraY,image.naturalWidth*scale,image.naturalHeight*scale)}
   ctx.restore();
  }else{ctx.fillStyle='#416d87';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('地图背景加载失败，正在使用练级场',W/2,H/2)}
- // 原版整图按地图物理边界缩放；Footholds 仅用于碰撞，不额外绘制。
 }
 function drawSprite(image,x,feetY,scale=0.72,flip=false){if(!image||!image.complete||!image.naturalWidth)return false;const w=image.naturalWidth*scale,h=image.naturalHeight*scale;ctx.save();if(flip){ctx.translate(x,0);ctx.scale(-1,1);ctx.drawImage(image,-w/2,feetY-h,w,h)}else ctx.drawImage(image,x-w/2,feetY-h,w,h);ctx.restore();return true}
 function drawPlayer(){const ready=image=>!!(image&&image.complete&&image.naturalWidth>0);const moving=Math.abs(game.vx)>5;let image;if(game.skillAnim>0){const progress=1-game.skillAnim/.42,index=Math.min(art.skill.length-1,Math.floor(progress*art.skill.length));image=art.skill[index];if(!ready(image))image=art.skill.find(ready)}else if(game.attackAnim>0){const progress=1-game.attackAnim/.42;const index=Math.min(art.attack.length-1,Math.floor(progress*art.attack.length));image=art.attack[index];if(!ready(image))image=art.attack.find(ready)}else image=moving?art.walk[Math.floor(game.frame*10)%art.walk.length]:art.stand;if(!ready(image))image=ready(art.stand)?art.stand:(art.walk.find(ready)||null);if(!drawSprite(image,game.x-world.camera,game.y-world.cameraY,0.72,game.face>0)){const x=game.x-world.camera,screenY=game.y-world.cameraY;ctx.fillStyle='#315cba';ctx.fillRect(x-10,screenY-38,20,28);ctx.fillStyle='#f1c6a0';ctx.beginPath();ctx.arc(x,screenY-46,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('初心者',x,screenY-60)}}
