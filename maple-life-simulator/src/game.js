@@ -46,11 +46,11 @@ function createMonsters(map){
  if(!map||!map.mobs)return [];
  const result=[];
  for(let i=0;i<7;i++){const type=map.mobs[i%map.mobs.length],base=mobs[type];if(!base)continue;
-  const factor=1+Math.max(0,game.level-(base.level+map.level-1))*.08;
-  result.push({type,x:340+i*215,y:GROUND,hp:Math.round(base.hp*factor),max:Math.round(base.hp*factor),dir:i%2?1:-1,cd:0,alive:true});
+  const factor=1+Math.max(0,map.level-base.level)*.08,exp=Math.round(base.exp*Math.max(1,Math.round(map.level/10))),x=340+i*215;
+  result.push({type,x,homeX:x,y:GROUND,hp:Math.round(base.hp*factor),max:Math.round(base.hp*factor),exp,dir:i%2?1:-1,cd:0,respawn:0,alive:true});
  }return result;
 }
-function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:18,gold:0,kills:0,attackCd:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104010000,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
+function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104010000,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
 function setMap(index){
  const map=mapStages[index]||mapStages[0];game.mapIndex=index;game.mapId=map.id;game.mapName=map.name;
  game.monsters=createMonsters(map);game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;world.camera=0;
@@ -77,7 +77,7 @@ function drawPlayer(){const moving=Math.abs(game.vx)>5,attacking=game.attackCd>.
 function drawMonster(m){if(!m.alive)return;drawSprite(mobArt[mobs[m.type].id],m.x-world.camera,m.y,58,56,m.dir<0);const x=m.x-world.camera;rect(x-23,m.y-61,46,5,'#243b4d');rect(x-22,m.y-60,44*m.hp/m.max,3,'#dc4c55')}
 function drawDrops(){for(const d of game.drops)drawSprite(items[d.item],d.x-world.camera,d.y+10,24,24)}
 function frame(){drawBackground();for(const m of game.monsters)drawMonster(m);drawDrops();drawPlayer();if(game.attackCd>.28){ctx.strokeStyle='#fff2a1';ctx.lineWidth=5;ctx.beginPath();ctx.arc(game.x-world.camera+game.face*35,game.y-48,25,-1.15,1.15);ctx.stroke()}}
-function awardExp(value){game.exp+=value;while(game.exp>=game.nextExp){game.exp-=game.nextExp;game.level++;game.nextExp=Math.floor(game.nextExp*1.3+5);game.maxHp+=5;game.maxMp+=3;game.hp=game.maxHp;game.mp=game.maxMp;game.atk+=1;onLevelUp()}persist()}
+function awardExp(value){game.exp+=value;while(game.exp>=game.nextExp){game.exp-=game.nextExp;game.level++;game.nextExp+=game.level<10?4:game.level<30?12:game.level<70?25:45;game.maxHp+=5;game.maxMp+=3;game.hp=game.maxHp;game.mp=game.maxMp;game.atk+=1;onLevelUp()}persist()}
 function onLevelUp(){
  say('升级！现在 Lv.'+game.level);
  if(game.level===10&&!game.classKey)showFirstJob();
@@ -93,7 +93,15 @@ function showSecondJob(){const c=classInfo[game.classKey];openModal('第二次�
 function chooseBranch(index){const c=classInfo[game.classKey];game.branchIndex=index;game.jobName=c.branch[index];game.skillName=c.skill[1];game.atk+=4;game.skillMult=c.mult+.4;closeModal();setMapForLevel(true);say('二转完成：'+game.jobName+'！解锁 '+game.skillName);persist()}
 function setMapForLevel(showMessage){
  let idx=0;if(game.level>=120)idx=4;else if(game.level>=70)idx=3;else if(game.level>=30)idx=2;else if(game.level>=10)idx=1;
- if(game.classKey){const c=classInfo[game.classKey],names=[c.town+'附近：'+c.fieldName,c.town+'二转练级场',c.town+'三转练级场',c.town+'四转练级场'];for(let i=1;i<5;i++){mapStages[i].id=c.maps[i-1];mapStages[i].name=names[i-1]}}
+ if(game.classKey){const c=classInfo[game.classKey],names=[c.town+'附近：'+c.fieldName,c.town+'二转练级场',c.town+'三转练级场',c.town+'四转练级场'];
+  const classMobs={
+   warrior:[['wildBoar','darkAxeStump','lupin','axeStump'],['pig','wildBoar'],['wildBoar','ironHog'],['ironHog','darkAxeStump']],
+   mage:[['slime'],['slime','greenMushroom'],['greenMushroom','slime'],['greenMushroom','slime']],
+   bowman:[['orangeMushroom'],['orangeMushroom','greenMushroom'],['greenMushroom','orangeMushroom'],['greenMushroom','orangeMushroom']],
+   thief:[['blueSnail','stump','orangeMushroom','octopus','greenMushroom'],['stump','orangeMushroom','octopus'],['pig','greenMushroom','octopus'],['greenMushroom','octopus']]
+  }[game.classKey];
+  for(let i=1;i<5;i++){mapStages[i].id=c.maps[i-1];mapStages[i].name=names[i-1];mapStages[i].mobs=classMobs[i-1]}
+ }
  setMap(idx);if(!showMessage)game.messageTime=0;
 }
 function attack(){
@@ -101,12 +109,12 @@ function attack(){
  const target=game.monsters.filter(m=>m.alive&&Math.abs(m.x-game.x)<=range&&Math.abs(m.y-game.y)<60&&((m.x-game.x)*game.face>=-18)).sort((a,b)=>Math.abs(a.x-game.x)-Math.abs(b.x-game.x))[0];
  if(!target){say('没有命中目标，靠近怪物再攻击。');return}
  const damage=game.atk+Math.floor(Math.random()*4);target.hp-=damage;say('命中 '+mobs[target.type].name+'，造成 '+damage+' 点伤害');
- if(target.hp<=0){target.alive=false;game.kills++;game.gold+=mobs[target.type].level+2;game.drops.push({x:target.x,y:target.y-5,item:mobs[target.type].item});awardExp(mobs[target.type].exp)}
+ if(target.hp<=0){target.alive=false;target.respawn=3;game.kills++;game.gold+=mobs[target.type].level+2;game.drops.push({x:target.x,y:target.y-5,item:mobs[target.type].item});awardExp(target.exp)}
 }
 function skill(){
  if(game.skillCd>0||game.mp<5){say('MP 不足或技能尚未冷却。');return}game.skillCd=3;game.mp-=5;let count=0;
  for(const m of game.monsters){if(!m.alive||Math.abs(m.x-game.x)>game.skillRange||Math.abs(m.y-game.y)>70||((m.x-game.x)*game.face<-30))continue;
-  m.hp-=Math.round(game.atk*game.skillMult);count++;if(m.hp<=0){m.alive=false;game.kills++;game.gold+=mobs[m.type].level+2;game.drops.push({x:m.x,y:m.y-5,item:mobs[m.type].item});awardExp(mobs[m.type].exp)}if(game.modal)break;
+  m.hp-=Math.round(game.atk*game.skillMult);count++;if(m.hp<=0){m.alive=false;m.respawn=3;game.kills++;game.gold+=mobs[m.type].level+2;game.drops.push({x:m.x,y:m.y-5,item:mobs[m.type].item});awardExp(m.exp)}if(game.modal)break;
  }
  say(count?game.skillName+'！命中 '+count+' 只怪物。':game.skillName+'！但没有命中怪物。');persist();
 }
@@ -116,15 +124,15 @@ function update(dt){
  if(keys.jump&&game.onGround){game.vy=-430;game.onGround=false}game.vy+=1000*dt;game.y+=game.vy*dt;if(game.y>=GROUND){game.y=GROUND;game.vy=0;game.onGround=true}
  game.x=clamp(game.x+game.vx*dt,45,Math.max(80,world.width-55));
  if(pendingAttack){attack();pendingAttack=false}if(pendingSkill){skill();pendingSkill=false}if(game.modal){updateUI();return}
- for(const m of game.monsters){if(!m.alive)continue;m.cd=Math.max(0,m.cd-dt);const dx=game.x-m.x;if(Math.abs(dx)<190){m.dir=Math.sign(dx)||m.dir;m.x+=m.dir*28*dt;if(Math.abs(dx)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}else{m.x+=m.dir*15*dt;if(m.x<240||m.x>world.width-100)m.dir*=-1}}
+ for(const m of game.monsters){if(!m.alive){m.respawn-=dt;if(m.respawn<=0){m.alive=true;m.hp=m.max;m.x=m.homeX;m.cd=0}continue}m.cd=Math.max(0,m.cd-dt);const dx=game.x-m.x;if(Math.abs(dx)<190){m.dir=Math.sign(dx)||m.dir;m.x+=m.dir*28*dt;if(Math.abs(dx)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}else{m.x+=m.dir*15*dt;if(m.x<240||m.x>world.width-100)m.dir*=-1}}
  for(const d of game.drops){if(!d.got&&Math.abs(d.x-game.x)<35){d.got=true;game.gold+=3;say('拾取掉落物，金币 +3');persist()}}game.drops=game.drops.filter(d=>!d.got);
  world.camera=clamp(game.x-W*.43,0,Math.max(0,world.width-W));updateUI();
 }
 let pendingAttack=false,pendingSkill=false;
 function bindControls(){
  document.querySelectorAll('[data-key]').forEach(button=>{const key=button.dataset.key;
-  button.addEventListener('pointerdown',e=>{e.preventDefault();if(button.setPointerCapture)button.setPointerCapture(e.pointerId);button.classList.add('active');if(key==='attack')pendingAttack=true;else if(key==='skill')pendingSkill=true;else if(key==='jump')keys.jump=true;else if(key==='left'||key==='right')keys[key]=true});
-  const release=e=>{e.preventDefault();button.classList.remove('active');if(key==='jump')keys.jump=false;else if(key==='left'||key==='right')keys[key]=false};
+  button.addEventListener('pointerdown',e=>{e.preventDefault();if(button.setPointerCapture)button.setPointerCapture(e.pointerId);button.classList.add('active');if(key==='attack')pendingAttack=true;else if(key==='skill')pendingSkill=true;else if(key==='jump'||key==='up')keys.jump=true;else if(key==='left'||key==='right'||key==='down')keys[key]=true});
+  const release=e=>{e.preventDefault();button.classList.remove('active');if(key==='jump'||key==='up')keys.jump=false;else if(key==='left'||key==='right'||key==='down')keys[key]=false};
   button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
  });
  window.addEventListener('keydown',e=>{if(['ArrowLeft','a','A'].includes(e.key)){keys.left=true;e.preventDefault()}if(['ArrowRight','d','D'].includes(e.key)){keys.right=true;e.preventDefault()}if(['ArrowUp','w','W',' '].includes(e.key)){keys.jump=true;e.preventDefault()}if(['z','Z','j','J','Enter'].includes(e.key)){if(!e.repeat)pendingAttack=true}if(['x','X','k','K'].includes(e.key)){if(!e.repeat)pendingSkill=true}});
