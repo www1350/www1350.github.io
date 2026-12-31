@@ -4,6 +4,18 @@
 <header class="top"><div class="brand"><span class="logo">M</span><div><b>冒险岛人生模拟器</b><small>CLASSIC FIELD · 新手练习场</small></div></div><button id="reset" class="reset">重新开始</button></header>
 <section class="scene-wrap"><canvas id="scene" width="960" height="540" aria-label="横版冒险岛风格打怪场景"></canvas><div class="map-label">金银岛 · 明珠港郊外 <span>推荐等级 1–5</span></div><div class="hud"><div class="hud-line"><span>初心者</span><b id="level">Lv.1</b></div><div class="meter hp"><i id="hpbar"></i><span id="hptext">HP 50/50</span></div><div class="meter mp"><i style="width:100%"></i><span>MP 20/20</span></div><div class="meter exp"><i id="expbar"></i><span id="exptext">EXP 0/30</span></div><div class="hud-gold">● <b id="gold">0</b> G</div></div><div id="floaters" class="floaters"></div></section>
 <section class="bottom"><div class="info"><div><b id="target">野外练习场</b><small id="message">靠近怪物，按攻击键开始练习！</small></div><div class="stats"><span>攻击 <b id="atk">6</b></span><span>防御 <b id="def">1</b></span><span>击败 <b id="kills">0</b></span></div></div>
-<div class="controls"><div class="move"><button data-key="left" aria-label="向左">◀</button><button data-key="right" aria-label="向右">▶</button></div><div class="actions"><button data-key="jump" class="jump">跳跃</button><button data-key="attack" class="attack">攻击</button></div></div>
-<div class="hint">方向键移动 · 跳跃躲避 · 攻击怪物 · 靠近金币自动拾取</div></section>
+<div class="controls">
+ <div class="dpad" aria-label="方向控制">
+  <button data-key="up" class="up" aria-label="向上">▲</button>
+  <button data-key="left" class="left" aria-label="向左">◀</button>
+  <button data-key="right" class="right" aria-label="向右">▶</button>
+  <button data-key="down" class="down" aria-label="向下">▼</button>
+ </div>
+ <div class="actions" aria-label="攻击和技能">
+  <button data-key="skill" class="skill">技能</button>
+  <button data-key="jump" class="jump">跳跃</button>
+  <button data-key="attack" class="attack">攻击</button>
+ </div>
+</div>
+<div class="hint">左侧方向键移动 / 上下 · 右侧跳跃、普通攻击和技能</div></section>
 </main><script src="src/game.js"></script></body></html>
