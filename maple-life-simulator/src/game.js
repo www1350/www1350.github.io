@@ -101,8 +101,8 @@ function setMapForLevel(showMessage){
  if(game.classKey){const c=classInfo[game.classKey],names=[c.town+'附近：'+c.fieldName,c.town+'二转练级场',c.town+'三转练级场',c.town+'四转练级场'];
   const classMobs={
    warrior:[['redSnail','stump','axeStump'],['wildBoar','darkAxeStump','lupin','axeStump'],['ironHog'],['fireBoar']],
-   mage:[['slime','darkStump'],['slime','greenMushroom'],['greenMushroom','slime'],['greenMushroom','slime']],
-   bowman:[['shroom','blueSnail','redSnail','slime','pig','ribbonPig','orangeMushroom'],['orangeMushroom','greenMushroom'],['greenMushroom','orangeMushroom'],['greenMushroom','orangeMushroom']],
+   mage:[['slime'],['slime','greenMushroom'],['greenMushroom','slime'],['greenMushroom','slime']],
+   bowman:[['orangeMushroom'],['orangeMushroom','greenMushroom'],['greenMushroom','orangeMushroom'],['greenMushroom','orangeMushroom']],
    thief:[['blueSnail','stump','orangeMushroom','octopus','greenMushroom'],['stump','orangeMushroom','octopus'],['pig','greenMushroom','octopus'],['greenMushroom','octopus']]
   }[game.classKey];
   for(let i=1;i<5;i++){mapStages[i].id=c.maps[i-1];mapStages[i].name=names[i-1];mapStages[i].mobs=classMobs[i-1]}
