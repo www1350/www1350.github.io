@@ -30,7 +30,8 @@ const mobs={
  witch:{id:5300100,name:'巫婆',level:55,hp:4000,exp:175,atk:28,item:4000041}
 };
 const mobArt={},items={};
-Object.values(mobs).forEach(m=>{mobArt[m.id]=loadArt('mob/'+m.id+'/render');items[m.item]=loadArt('item/'+m.item+'/icon')});
+// 使用怪物官方站立帧，避免通用 render 的错误外观。
+Object.values(mobs).forEach(m=>{mobArt[m.id]=loadArt('mob/'+m.id+'/render/stand');items[m.item]=loadArt('item/'+m.item+'/icon')});
 const gear={warrior:1302000,mage:1372000,bowman:1452000,thief:1472000},outfits='1040002,1060002,1072001,30000,20000';
 let avatarItems='1302000,'+outfits;
 const art={map:loadArt('map/104000100/render'),stand:null,walk:[],attack:[]};
@@ -57,15 +58,25 @@ function mapBounds(data){
 }
 function mapPoint(x,y,bounds){return {x:(Number(x)-bounds.x)*world.width/bounds.width,y:(Number(y)-bounds.y)*H/bounds.height}}
 function footholdY(fh,x){const x1=Number(readField(fh,'x1','X1')),x2=Number(readField(fh,'x2','X2')),y1=Number(readField(fh,'y1','Y1')),y2=Number(readField(fh,'y2','Y2'));if(!Number.isFinite(x1+x2+y1+y2))return NaN;return x2===x1?y1:y1+(y2-y1)*(x-x1)/(x2-x1)}
+function buildTrainingPlatforms(){
+ const specs=[
+  {id:0,x1:0,x2:world.width,y:GROUND},
+  {id:1,x1:130,x2:590,y:360},
+  {id:2,x1:650,x2:1110,y:300},
+  {id:3,x1:1170,x2:1650,y:360},
+  {id:4,x1:330,x2:790,y:220},
+  {id:5,x1:930,x2:1390,y:220}
+ ];
+ return {platforms:specs.map(p=>({...p,yAt:()=>p.y})),bounds:{x:0,y:0,width:world.width,height:H},spawnPoints:[]};
+}
 function createMonsters(map,spawnPoints=null){
  if(!map||!map.mobs||map.town)return [];
- const points=Array.isArray(spawnPoints)?spawnPoints:[];
- const usable=points.filter(point=>map.mobs.includes(point.type)&&Number.isFinite(point.x)&&Number.isFinite(point.y)&&point.y>40&&point.y<H-20);
- const result=[];(usable.length?usable:map.mobs.slice(0,6).map((type,i)=>({type,x:220+i*230,y:GROUND,platform:null}))).slice(0,18).forEach((point,i)=>{
-  const base=mobs[point.type];if(!base)return;const x=clamp(point.x,35,world.width-35),platform=point.platform;
-  const y=Number.isFinite(point.y)&&point.y>40&&point.y<H-20?point.y:GROUND;
-  result.push({type:point.type,x,homeX:x,homeY:y,minX:Math.max(25,platform?platform.x1:x-64),maxX:Math.min(world.width-25,platform?platform.x2:x+64),y,platformId:platform?.id??null,hp:base.hp,max:base.hp,exp:base.exp,dir:i%2?1:-1,cd:0,respawn:0,alive:true});
- });
+ const result=[],platforms=mapPhysics.platforms.filter(p=>p.id!==0);
+ platforms.forEach((p,pi)=>{for(let n=0;n<2;n++){
+  const type=map.mobs[(pi*2+n)%map.mobs.length],base=mobs[type];if(!base)continue;
+  const x=p.x1+95+n*(p.x2-p.x1-190);
+  result.push({type,x,homeX:x,homeY:p.y,minX:p.x1+35,maxX:p.x2-35,y:p.y,platformId:p.id,hp:base.hp,max:base.hp,exp:base.exp,dir:n?1:-1,cd:0,respawn:0,alive:true});
+ }});
  return result;
 }
 const mapSpawnCache=new Map();let mapLoadToken=0;
@@ -115,9 +126,9 @@ async function getMapSpawnPoints(mapId,map){
 function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,platformId:null,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,attackAnim:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
 function setMap(index){
  const map=mapStages[index]||mapStages[0];game.mapIndex=index;game.mapId=map.id;game.mapName=map.name;
- game.monsters=createMonsters(map);game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;world.camera=0;
+ game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;game.onGround=true;game.platformId=0;world.camera=0;
  art.map=loadArt('map/'+map.id+'/render');ui('mapname').textContent=map.name;say('到达 '+map.name+'！');
- const token=++mapLoadToken;game.monsters=[];mapPhysics={platforms:[],bounds:{x:0,y:0,width:1800,height:540},spawnPoints:[]};getMapSpawnPoints(map.id,map).then(points=>{if(token!==mapLoadToken)return;game.monsters=createMonsters(map,points);const start=mapPhysics.platforms.filter(p=>p.x1<=game.x+20&&p.x2>=game.x-20).sort((a,b)=>b.yAt(game.x)-a.yAt(game.x))[0]||mapPhysics.platforms.slice().sort((a,b)=>b.yAt((a.x1+a.x2)/2)-a.yAt((b.x1+b.x2)/2))[0];if(start){const startY=start.yAt(game.x);if(Number.isFinite(startY)&&startY>120&&startY<H-20){game.x=clamp(game.x,start.x1,start.x2);game.y=startY;game.platformId=start.id;game.onGround=true}}if(!game.monsters.length)say('这张地图没有匹配到可刷新的怪物。')}).catch(()=>{if(token===mapLoadToken){game.monsters=[];say('地图数据加载失败，请稍后重试。')}});
+ ++mapLoadToken;mapPhysics=buildTrainingPlatforms();game.monsters=createMonsters(map);
 }
 function persist(){try{localStorage.setItem(saveKey,JSON.stringify({level:game.level,exp:game.exp,nextExp:game.nextExp,hp:game.hp,maxHp:game.maxHp,mp:game.mp,maxMp:game.maxMp,atk:game.atk,def:game.def,gold:game.gold,kills:game.kills,classKey:game.classKey,branchIndex:game.branchIndex,jobName:game.jobName,skillName:game.skillName,mapIndex:game.mapIndex}))}catch(e){}}
 function restore(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){Object.assign(game,s);if(game.classKey){const c=classInfo[game.classKey];avatarItems=gear[game.classKey]+','+outfits;refreshAvatar(!!c.twoHanded,c.attackAction);game.skillRange=c.range;game.skillMult=c.mult+(game.branchIndex>=0?.4:0);const branch=game.branchIndex>=0?game.branchIndex:0,skills=c.branchSkills[branch];game.skillName=game.level>=120?skills[3]:game.level>=70?skills[2]:game.branchIndex>=0?skills[1]:skills[0];setMapForLevel(false);if(game.level>=30&&game.branchIndex===-1)showSecondJob()}else{setMap(0);if(game.level>=10)showFirstJob()}}}catch(e){}}
@@ -135,19 +146,12 @@ function drawBackground(){
  ctx.fillStyle='#8fd3e8';ctx.fillRect(0,0,W,H);
  if(art.map.complete&&art.map.naturalWidth)ctx.drawImage(art.map,-world.camera,0,world.width,H)
  else{ctx.fillStyle='#416d87';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('正在载入 '+game.mapName+' …',W/2,H/2)}
- // 稳定的训练地面：不依赖未经校准的地图物理数据。
- rect(0,GROUND,W,H-GROUND,'#8a603b');rect(0,GROUND,W,7,'#78a84c');rect(0,GROUND+7,W,3,'#b1cf69');
+ // 多层训练平台与碰撞使用同一坐标。
+ for(const p of mapPhysics.platforms){const x=p.x1-world.camera,w=p.x2-p.x1;if(x+w<0||x>W)continue;rect(x,p.y,w,13,'#78a84c');rect(x,p.y+13,w,5,'#b1cf69');rect(x,p.y+18,w,Math.max(0,H-p.y-18),'#8a603b');rect(x,p.y+18,w,3,'#6b472e');}
 }
 function drawSprite(image,x,feetY,scale=0.72,flip=false){if(!image||!image.complete||!image.naturalWidth)return false;const w=image.naturalWidth*scale,h=image.naturalHeight*scale;ctx.save();if(flip){ctx.translate(x,0);ctx.scale(-1,1);ctx.drawImage(image,-w/2,feetY-h,w,h)}else ctx.drawImage(image,x-w/2,feetY-h,w,h);ctx.restore();return true}
 function drawPlayer(){const ready=image=>!!(image&&image.complete&&image.naturalWidth>0);const moving=Math.abs(game.vx)>5;let image;if(game.attackAnim>0){const progress=1-game.attackAnim/.42;const index=Math.min(art.attack.length-1,Math.floor(progress*art.attack.length));image=art.attack[index];if(!ready(image))image=art.attack.find(ready)}else image=moving?art.walk[Math.floor(game.frame*10)%art.walk.length]:art.stand;if(!ready(image))image=ready(art.stand)?art.stand:(art.walk.find(ready)||null);if(!drawSprite(image,game.x-world.camera,game.y,0.72,game.face>0)){const x=game.x-world.camera;ctx.fillStyle='#315cba';ctx.fillRect(x-10,game.y-38,20,28);ctx.fillStyle='#f1c6a0';ctx.beginPath();ctx.arc(x,game.y-46,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('初心者',x,game.y-60)}}
-function drawMonster(m){if(!m.alive)return;const image=mobArt[mobs[m.type].id],x=m.x-world.camera;const drawn=drawSprite(image,x,m.y,0.82,m.dir<0);let h=drawn&&image.naturalHeight?image.naturalHeight*0.82:42;if(!drawn){
- // 素材请求失败时绘制清晰的蜗牛占位形象，不能只留下悬空血条。
- ctx.save();ctx.translate(x,m.y);if(m.dir<0)ctx.scale(-1,1);
- ctx.fillStyle='#e7c9a0';ctx.beginPath();ctx.ellipse(0,-12,21,12,0,0,Math.PI*2);ctx.fill();
- ctx.fillStyle=m.type==='blueSnail'?'#4c8bd2':'#c9a36d';ctx.beginPath();ctx.arc(-2,-25,14,Math.PI,Math.PI*2);ctx.lineTo(12,-15);ctx.quadraticCurveTo(-2,-8,-16,-16);ctx.closePath();ctx.fill();
- ctx.strokeStyle='#754f35';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(12,-20,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#26384b';ctx.beginPath();ctx.arc(13,-20,1.7,0,Math.PI*2);ctx.fill();ctx.restore();
- }
- rect(x-24,m.y-h-9,48,6,'#243b4d');rect(x-23,m.y-h-8,46*clamp(m.hp/m.max,0,1),4,'#dc4c55')}
+function drawMonster(m){if(!m.alive)return;const image=mobArt[mobs[m.type].id],x=m.x-world.camera;const drawn=drawSprite(image,x,m.y,0.72,m.dir<0);const h=drawn&&image.naturalHeight?image.naturalHeight*0.72:0;if(!drawn)return;rect(x-24,m.y-h-9,48,6,'#243b4d');rect(x-23,m.y-h-8,46*clamp(m.hp/m.max,0,1),4,'#dc4c55')}
 function drawDrops(){for(const d of game.drops)drawSprite(items[d.item],d.x-world.camera,d.y+10,0.35)}
 function frame(){drawBackground();for(const m of game.monsters)drawMonster(m);drawDrops();drawPlayer();if(game.attackAnim>0){ctx.strokeStyle='#fff2a1';ctx.lineWidth=3;ctx.beginPath();ctx.arc(game.x-world.camera+game.face*30,game.y-48,22,-1.0,1.0);ctx.stroke()}}
 function processLevelUps(){while(game.exp>=game.nextExp&&game.level<120&&!game.modal){game.exp-=game.nextExp;game.level++;game.nextExp+=game.level<10?3:game.level<30?6:game.level<70?10:15;game.maxHp+=5;game.maxMp+=3;game.hp=game.maxHp;game.mp=game.maxMp;game.atk+=1;onLevelUp();if(game.modal)break}}
