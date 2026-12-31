@@ -16,10 +16,11 @@ const mobs={
  octopus:{id:1120100,name:'三眼章鱼',level:12,hp:200,exp:23,atk:7,item:4000005},
  axeStump:{id:1130100,name:'斧木妖',level:17,hp:300,exp:32,atk:9,item:4000003},
  darkAxeStump:{id:1130101,name:'黑斧木妖',level:23,hp:450,exp:43,atk:11,item:4000003},
- lupin:{id:300000,name:'猴子',level:37,hp:1200,exp:75,atk:15,item:4000012},
+ lupin:{id:3210800,name:'猴子',level:37,hp:1200,exp:75,atk:15,item:4000012},
  pig:{id:1210100,name:'野猪',level:7,hp:75,exp:15,atk:7,item:4000017},
  wildBoar:{id:2230102,name:'野猪',level:25,hp:550,exp:42,atk:14,item:4000017},
- ironHog:{id:4230103,name:'铁甲猪',level:56,hp:8600,exp:197,atk:28,item:4000017}
+ ironHog:{id:4230103,name:'铁甲猪',level:56,hp:8600,exp:197,atk:28,item:4000017},
+ fireBoar:{id:3210100,name:'火野猪',level:58,hp:9800,exp:215,atk:30,item:4000024}
 }
 const mobArt={},items={};
 Object.values(mobs).forEach(m=>{mobArt[m.id]=loadArt('mob/'+m.id+'/render/animated/stand');items[m.item]=loadArt('item/'+m.item+'/icon')});
@@ -29,7 +30,7 @@ const art={map:loadArt('map/104010000/render'),stand:null,walk:[],attack:[]};
 function refreshAvatar(){const base='Character/2000/'+avatarItems+'/';art.stand=loadArt(base+'stand1/0');art.walk=[0,1,2,3].map(i=>loadArt(base+'walk1/'+i));art.attack=[0,1,2,3].map(i=>loadArt(base+'attack1/'+i))}
 refreshAvatar();
 const classInfo={
- warrior:{label:'战士',town:'勇士部落',field:102020300,fieldName:'西部岩山 IV',branch:['剑客','准骑士','枪战士'],third:['勇士','骑士','龙骑士'],fourth:['英雄','圣骑士','黑骑士'],skill:['强力攻击','群体攻击','斗气集中','葵花宝典'],weapon:1302000,range:105,mult:2.3,maps:[102020300,102030100,102030200,102030400]},
+ warrior:{label:'战士',town:'勇士部落',field:102020300,fieldName:'西部岩山 IV',branch:['剑客','准骑士','枪战士'],third:['勇士','骑士','龙骑士'],fourth:['英雄','圣骑士','黑骑士'],skill:['强力攻击','群体攻击','斗气集中','葵花宝典'],weapon:1302000,range:105,mult:2.3,maps:[102020300,102030000,102030100,102030400]},
  mage:{label:'魔法师',town:'魔法密林',field:101020000,fieldName:'大木林：接近风的地方',branch:['火毒巫师','冰雷巫师','牧师'],third:['火毒巫师','冰雷巫师','祭司'],fourth:['火毒魔导师','冰雷魔导师','主教'],skill:['魔法双击','火焰箭','冰冻术','魔法闪耀'],weapon:1372000,range:250,mult:2.6,maps:[101020000,101030000,101010000,101030000]},
  bowman:{label:'弓箭手',town:'射手村',field:100010000,fieldName:'射手村西部山丘',branch:['猎人','弩弓手'],third:['射手','游侠'],fourth:['神射手','箭神'],skill:['断魂箭','爆炸箭','烈火箭','暴风箭雨'],weapon:1452000,range:260,mult:2.5,maps:[100010000,100020000,100020000,100020000]},
  thief:{label:'飞侠',town:'废弃都市',field:103010000,fieldName:'废弃都市施工现场',branch:['刺客','侠客'],third:['无影人','独行客'],fourth:['隐士','侠盗'],skill:['双飞斩','诅咒术','影分身','三飞闪'],weapon:1472000,range:250,mult:2.7,maps:[103010000,103010100,103020000,103030000]}
@@ -57,7 +58,7 @@ function setMap(index){
  art.map=loadArt('map/'+map.id+'/render');ui('mapname').textContent=map.name;say('到达 '+map.name+'！');
 }
 function persist(){try{localStorage.setItem(saveKey,JSON.stringify({level:game.level,exp:game.exp,nextExp:game.nextExp,hp:game.hp,maxHp:game.maxHp,mp:game.mp,maxMp:game.maxMp,atk:game.atk,def:game.def,gold:game.gold,kills:game.kills,classKey:game.classKey,branchIndex:game.branchIndex,jobName:game.jobName,skillName:game.skillName,mapIndex:game.mapIndex}))}catch(e){}}
-function restore(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){Object.assign(game,s);if(game.classKey){avatarItems=gear[game.classKey]+','+outfits;refreshAvatar()}setMapForLevel(false)}}catch(e){}}
+function restore(){try{const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(s){Object.assign(game,s);if(game.classKey){const c=classInfo[game.classKey];avatarItems=gear[game.classKey]+','+outfits;refreshAvatar();game.skillRange=c.range;game.skillMult=c.mult+(game.branchIndex>=0?.4:0);game.skillName=game.level>=120?c.skill[3]:game.level>=70?c.skill[2]:game.branchIndex>=0?c.skill[1]:c.skill[0]}setMapForLevel(false)}}catch(e){}}
 function say(t){game.message=t;game.messageTime=3;ui('message').textContent=t}
 function updateUI(){
  ui('level').textContent='Lv.'+game.level;ui('job').textContent=game.jobName;
@@ -77,7 +78,7 @@ function drawPlayer(){const moving=Math.abs(game.vx)>5,attacking=game.attackCd>.
 function drawMonster(m){if(!m.alive)return;drawSprite(mobArt[mobs[m.type].id],m.x-world.camera,m.y,58,56,m.dir<0);const x=m.x-world.camera;rect(x-23,m.y-61,46,5,'#243b4d');rect(x-22,m.y-60,44*m.hp/m.max,3,'#dc4c55')}
 function drawDrops(){for(const d of game.drops)drawSprite(items[d.item],d.x-world.camera,d.y+10,24,24)}
 function frame(){drawBackground();for(const m of game.monsters)drawMonster(m);drawDrops();drawPlayer();if(game.attackCd>.28){ctx.strokeStyle='#fff2a1';ctx.lineWidth=5;ctx.beginPath();ctx.arc(game.x-world.camera+game.face*35,game.y-48,25,-1.15,1.15);ctx.stroke()}}
-function awardExp(value){game.exp+=value;while(game.exp>=game.nextExp){game.exp-=game.nextExp;game.level++;game.nextExp+=game.level<10?4:game.level<30?12:game.level<70?25:45;game.maxHp+=5;game.maxMp+=3;game.hp=game.maxHp;game.mp=game.maxMp;game.atk+=1;onLevelUp()}persist()}
+function awardExp(value){if(game.level>=120)return;game.exp+=value;while(game.exp>=game.nextExp&&game.level<120){game.exp-=game.nextExp;game.level++;game.nextExp+=game.level<10?4:game.level<30?12:game.level<70?25:45;game.maxHp+=5;game.maxMp+=3;game.hp=game.maxHp;game.mp=game.maxMp;game.atk+=1;onLevelUp()}persist()}
 function onLevelUp(){
  say('升级！现在 Lv.'+game.level);
  if(game.level===10&&!game.classKey)showFirstJob();
@@ -95,7 +96,7 @@ function setMapForLevel(showMessage){
  let idx=0;if(game.level>=120)idx=4;else if(game.level>=70)idx=3;else if(game.level>=30)idx=2;else if(game.level>=10)idx=1;
  if(game.classKey){const c=classInfo[game.classKey],names=[c.town+'附近：'+c.fieldName,c.town+'二转练级场',c.town+'三转练级场',c.town+'四转练级场'];
   const classMobs={
-   warrior:[['wildBoar','darkAxeStump','lupin','axeStump'],['pig','wildBoar'],['wildBoar','ironHog'],['ironHog','darkAxeStump']],
+   warrior:[['wildBoar','darkAxeStump','lupin','axeStump'],['pig','wildBoar'],['ironHog'],['fireBoar']],
    mage:[['slime'],['slime','greenMushroom'],['greenMushroom','slime'],['greenMushroom','slime']],
    bowman:[['orangeMushroom'],['orangeMushroom','greenMushroom'],['greenMushroom','orangeMushroom'],['greenMushroom','orangeMushroom']],
    thief:[['blueSnail','stump','orangeMushroom','octopus','greenMushroom'],['stump','orangeMushroom','octopus'],['pig','greenMushroom','octopus'],['greenMushroom','octopus']]
@@ -139,7 +140,7 @@ function bindControls(){
  window.addEventListener('keyup',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=false;if(['ArrowRight','d','D'].includes(e.key))keys.right=false;if(['ArrowUp','w','W',' '].includes(e.key))keys.jump=false});
  window.addEventListener('blur',()=>{keys.left=keys.right=keys.jump=false});
 }
-ui('reset').addEventListener('click',()=>{if(confirm('确定重新开始？当前角色进度会重置。')){localStorage.removeItem(saveKey);game=fresh();setMap(0);updateUI();say('新的冒险开始了！')}});
+ui('reset').addEventListener('click',()=>{if(confirm('确定重新开始？当前角色进度会重置。')){localStorage.removeItem(saveKey);game=fresh();avatarItems='1302000,'+outfits;refreshAvatar();setMap(0);updateUI();say('新的冒险开始了！')}});
 function loop(t){const dt=Math.min(.04,(t-(loop.last||t))/1000||0);loop.last=t;update(dt);frame();requestAnimationFrame(loop)}
 game=fresh();setMap(0);restore();bindControls();updateUI();requestAnimationFrame(loop);
 })();
