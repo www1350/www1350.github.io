@@ -63,13 +63,13 @@ function createMonsters(map,spawnPoints=null){
  const result=[];points.filter(point=>map.mobs.includes(point.type)).slice(0,18).forEach((point,i)=>{
   const base=mobs[point.type];if(!base)return;const x=clamp(point.x,35,world.width-35),platform=point.platform;
   const y=Number.isFinite(point.y)?point.y:(platform?platform.yAt(x):GROUND);
-  result.push({type:point.type,x,homeX:x,minX:Math.max(25,platform?platform.x1:x-64),maxX:Math.min(world.width-25,platform?platform.x2:x+64),y,platformId:platform?.id??null,hp:base.hp,max:base.hp,exp:base.exp,dir:i%2?1:-1,cd:0,respawn:0,alive:true});
+  result.push({type:point.type,x,homeX:x,homeY:y,minX:Math.max(25,platform?platform.x1:x-64),maxX:Math.min(world.width-25,platform?platform.x2:x+64),y,platformId:platform?.id??null,hp:base.hp,max:base.hp,exp:base.exp,dir:i%2?1:-1,cd:0,respawn:0,alive:true});
  });
  return result;
 }
 const mapSpawnCache=new Map();let mapLoadToken=0;
 async function getMapSpawnPoints(mapId,map){
- if(mapSpawnCache.has(mapId))return mapSpawnCache.get(mapId);
+ if(mapSpawnCache.has(mapId)){const cached=mapSpawnCache.get(mapId);mapPhysics={platforms:cached.platforms,bounds:cached.bounds,spawnPoints:cached.points};return cached.points;}
  let data=null;
  for(const version of ['CMS/148','GMS/83']){try{const response=await fetch('https://maplestory.io/api/'+version+'/map/'+mapId,{mode:'cors'});if(response.ok){data=await response.json();break}}catch(e){}}
  if(!data)return [];
@@ -105,7 +105,7 @@ async function getMapSpawnPoints(mapId,map){
   candidates.slice(0,6).forEach((platform,i)=>{const x=platform.x1+(platform.x2-platform.x1)*(0.25+(i%3)*0.25);points.push({type:(map.mobs||[])[i%(map.mobs.length||1)],x,y:platform.yAt(x),platform})});
  }
  mapPhysics.spawnPoints=points;
- mapSpawnCache.set(mapId,points);return points;
+ mapSpawnCache.set(mapId,{points,platforms,bounds});return points;
 }
 function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,platformId:null,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,attackAnim:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
 function setMap(index){
@@ -189,7 +189,7 @@ function update(dt){
  if(game.vy>=0){let landing=null;for(const p of mapPhysics.platforms){if(game.x<p.x1||game.x>p.x2)continue;const py=p.yAt(game.x);if(previousY<=py+2&&game.y>=py-2&&(!landing||py<landing.y))landing={platform:p,y:py}}if(landing){game.y=landing.y;game.vy=0;game.onGround=true;game.platformId=landing.platform.id}}
  if(!mapPhysics.platforms.length&&game.y>=GROUND){game.y=GROUND;game.vy=0;game.onGround=true}
  if(pendingAttack){attack();pendingAttack=false}if(pendingSkill){skill();pendingSkill=false}if(game.modal){updateUI();return}
- for(const m of game.monsters){if(!m.alive){m.respawn-=dt;if(m.respawn<=0){m.alive=true;m.hp=m.max;m.x=m.homeX;m.y=m.y;m.dir=m.homeX>world.width/2?-1:1;m.cd=0}continue}m.cd=Math.max(0,m.cd-dt);m.x+=m.dir*12*dt;if(m.x<=m.minX){m.x=m.minX;m.dir=1}else if(m.x>=m.maxX){m.x=m.maxX;m.dir=-1}if(m.platformId!==null){const p=mapPhysics.platforms.find(p=>p.id===m.platformId);if(p)m.y=p.yAt(m.x)}if(Math.abs(game.x-m.x)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}
+ for(const m of game.monsters){if(!m.alive){m.respawn-=dt;if(m.respawn<=0){m.alive=true;m.hp=m.max;m.x=m.homeX;m.y=m.homeY;m.dir=m.homeX>world.width/2?-1:1;m.cd=0}continue}m.cd=Math.max(0,m.cd-dt);m.x+=m.dir*12*dt;if(m.x<=m.minX){m.x=m.minX;m.dir=1}else if(m.x>=m.maxX){m.x=m.maxX;m.dir=-1}if(m.platformId!==null){const p=mapPhysics.platforms.find(p=>p.id===m.platformId);if(p)m.y=p.yAt(m.x)}if(Math.abs(game.x-m.x)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}
  for(const d of game.drops){if(!d.got&&Math.abs(d.x-game.x)<35){d.got=true;game.gold+=3;say('拾取掉落物，金币 +3');persist()}}game.drops=game.drops.filter(d=>!d.got);
  world.camera=clamp(game.x-W*.43,0,Math.max(0,world.width-W));updateUI();
 }
