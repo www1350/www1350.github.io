@@ -6,7 +6,7 @@ const jobs={战士:[4,9,1],法师:[5,3,0],弓箭手:[4,5,0],飞侠:[4,5,1]};
 const monsters=[["绿水灵",5,12],["蓝蜗牛",7,16],["红蜗牛",10,20],["刺蘑菇",13,26]];
 const save=()=>localStorage.setItem("maple-life-v1",JSON.stringify(S));
 const toast=m=>{let t=$("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1600)};
-function stats(){$("stats").innerHTML=[["等级 · 职业",`Lv.${S.level} ${S.job}`],["生命",`❤ ${S.hp}/${S.maxHp}`],["金币",`✦ ${S.gold}`]].map(x=>`<div class="stat"><small>${x[0]}</small><strong>${x[1]}</strong></div>`).join("")}
+function stats(){$("stats").innerHTML=[["等级 · 职业",`Lv.${S.level} ${S.job}`],["生命",`❤ ${S.hp}/${S.maxHp}`],["金币",`✦ ${S.gold}`]].map(x=>`<div class="stat"><small>${x[0]}</small><strong>${x[1]}</strong></div>`).join("");const badge=$("scene-level");if(badge)badge.textContent=`${S.job} Lv.${S.level}`;}
 function scene(s){$("location").textContent=s}
 function show(ch,t,story,opts){$("chapter").textContent=ch;$("title").textContent=t;$("story").textContent=story;$("choices").innerHTML="";opts.forEach((o,i)=>{let b=document.createElement("button");b.className="choice "+(i===0?"primary":"secondary");b.innerHTML=`<span>${o.label}</span><span>→</span>`;b.onclick=o.go;$("choices").appendChild(b)});stats();save()}
 function begin(){Object.assign(S,{stage:"talent",job:"初心者",level:1,hp:30,maxHp:30,atk:5,def:1,luck:0,gold:50,exp:0,wins:0,gear:"旧木剑"});let t=talents[Math.floor(Math.random()*talents.length)];S.talent=t[0];t[2](S);scene("明珠港 · 命运已经开始");show("第一章 · 出生天赋",`你拥有「${t[0]}」`,`${t[1]}。这份天赋会陪伴你走过接下来的旅程。`,[{label:"收下天赋，出发！",go:teen}])}
