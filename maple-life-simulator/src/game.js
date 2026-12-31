@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
-const W=960,H=540,GROUND=444,world={width:1800,camera:0};
+const W=960,H=540,GROUND=444,world={width:1800,height:540,camera:0,cameraY:0};
 let mapPhysics={platforms:[],bounds:{x:0,y:0,width:1800,height:540},spawnPoints:[]};
 const keys={left:false,right:false,up:false,down:false,jump:false};const ui=id=>document.getElementById(id),saveKey='maple-field-save-v2';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -56,7 +56,7 @@ function mapBounds(data){
  const b=readField(data,'vrBounds','VRBounds','bounds','Bounds')||{};
  return {x:Number(readField(b,'x','X'))||0,y:Number(readField(b,'y','Y'))||0,width:Number(readField(b,'width','Width'))||Number(readField(data,'width','Width'))||1800,height:Number(readField(b,'height','Height'))||Number(readField(data,'height','Height'))||540};
 }
-function mapPoint(x,y,bounds){return {x:(Number(x)-bounds.x)*world.width/bounds.width,y:(Number(y)-bounds.y)*H/bounds.height}}
+function mapPoint(x,y,bounds){const scale=world.width/bounds.width;return {x:(Number(x)-bounds.x)*scale,y:(Number(y)-bounds.y)*scale}}
 function loadMapLayer(mapId,layer,bounds){
  return new Promise(resolve=>{
   const image=new Image();image.decoding='async';
@@ -121,12 +121,12 @@ function createMonsters(map,spawnPoints=null){
 }
 const mapSpawnCache=new Map();let mapLoadToken=0;
 async function getMapSpawnPoints(mapId,map){
- if(mapSpawnCache.has(mapId)){const cached=mapSpawnCache.get(mapId);mapPhysics={platforms:cached.platforms,bounds:cached.bounds,spawnPoints:cached.points,spawnPoint:cached.spawnPoint||null};return cached.points;}
+ if(mapSpawnCache.has(mapId)){const cached=mapSpawnCache.get(mapId);mapPhysics={platforms:cached.platforms,bounds:cached.bounds,spawnPoints:cached.points,spawnPoint:cached.spawnPoint||null};world.height=Math.max(H,cached.bounds.height*world.width/cached.bounds.width);return cached.points;}
  let data=null;
  for(const version of ['CMS/148','GMS/83']){try{const response=await fetch('https://maplestory.io/api/'+version+'/map/'+mapId,{mode:'cors'});if(response.ok){data=await response.json();break}}catch(e){}}
  if(!data)return [];
  const mapData=readField(data,'map','Map')||data;
- const bounds=mapBounds(mapData);
+ const bounds=mapBounds(mapData);world.height=Math.max(H,bounds.height*world.width/bounds.width);
  const rawFootholds=readField(mapData,'footholds','Footholds')||{};
  const footholdValues=Array.isArray(rawFootholds)?rawFootholds:Object.entries(rawFootholds).map(([id,value])=>({id,...value}));
  const platforms=footholdValues.map(fh=>{
@@ -167,7 +167,7 @@ async function getMapSpawnPoints(mapId,map){
 function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,mapLoading:false,platformId:null,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,attackAnim:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
 function setMap(index){
  const map=mapStages[index]||mapStages[0];game.mapIndex=index;game.mapId=map.id;game.mapName=map.name;
- game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;game.onGround=false;game.platformId=null;game.mapLoading=true;world.camera=0;
+ game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;game.onGround=false;game.platformId=null;game.mapLoading=true;world.camera=0;world.cameraY=0;world.height=H;
  art.mapLayers=[];ui('mapname').textContent=map.name;say('到达 '+map.name+'！');
  const token=++mapLoadToken;mapPhysics={platforms:[],bounds:{x:0,y:0,width:world.width,height:H},spawnPoints:[]};game.monsters=[];
  getMapSpawnPoints(map.id,map).then(async points=>{
@@ -204,17 +204,17 @@ function drawBackground(){
  if(art.mapLayers.length){
   const bounds=mapPhysics.bounds;
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
-  const scaleX=world.width/bounds.width,scaleY=H/bounds.height;
-  for(const entry of art.mapLayers){const image=entry.image;if(image.complete&&image.naturalWidth)ctx.drawImage(image,-world.camera,0,image.naturalWidth*scaleX,image.naturalHeight*scaleY)}
+  const scale=world.width/bounds.width;
+  for(const entry of art.mapLayers){const image=entry.image;if(image.complete&&image.naturalWidth)ctx.drawImage(image,-world.camera,-world.cameraY,image.naturalWidth*scale,image.naturalHeight*scale)}
   ctx.restore();
  }else{ctx.fillStyle='#416d87';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('正在载入 '+game.mapName+' …',W/2,H/2)}
  // 只绘制原版地图背景。Footholds 仅用于物理碰撞，绝不绘制成自制台子。
 }
 function drawSprite(image,x,feetY,scale=0.72,flip=false){if(!image||!image.complete||!image.naturalWidth)return false;const w=image.naturalWidth*scale,h=image.naturalHeight*scale;ctx.save();if(flip){ctx.translate(x,0);ctx.scale(-1,1);ctx.drawImage(image,-w/2,feetY-h,w,h)}else ctx.drawImage(image,x-w/2,feetY-h,w,h);ctx.restore();return true}
-function drawPlayer(){const ready=image=>!!(image&&image.complete&&image.naturalWidth>0);const moving=Math.abs(game.vx)>5;let image;if(game.attackAnim>0){const progress=1-game.attackAnim/.42;const index=Math.min(art.attack.length-1,Math.floor(progress*art.attack.length));image=art.attack[index];if(!ready(image))image=art.attack.find(ready)}else image=moving?art.walk[Math.floor(game.frame*10)%art.walk.length]:art.stand;if(!ready(image))image=ready(art.stand)?art.stand:(art.walk.find(ready)||null);if(!drawSprite(image,game.x-world.camera,game.y,0.72,game.face>0)){const x=game.x-world.camera;ctx.fillStyle='#315cba';ctx.fillRect(x-10,game.y-38,20,28);ctx.fillStyle='#f1c6a0';ctx.beginPath();ctx.arc(x,game.y-46,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('初心者',x,game.y-60)}}
-function drawMonster(m){if(!m.alive)return;const image=mobArt[mobs[m.type].id],x=m.x-world.camera;const drawn=drawSprite(image,x,m.y,0.72,m.dir<0);const h=drawn&&image.naturalHeight?image.naturalHeight*0.72:0;if(!drawn)return;rect(x-24,m.y-h-9,48,6,'#243b4d');rect(x-23,m.y-h-8,46*clamp(m.hp/m.max,0,1),4,'#dc4c55')}
-function drawDrops(){for(const d of game.drops)drawSprite(items[d.item],d.x-world.camera,d.y+10,0.35)}
-function frame(){drawBackground();for(const m of game.monsters)drawMonster(m);drawDrops();drawPlayer();if(game.attackAnim>0){ctx.strokeStyle='#fff2a1';ctx.lineWidth=3;ctx.beginPath();ctx.arc(game.x-world.camera+game.face*30,game.y-48,22,-1.0,1.0);ctx.stroke()}}
+function drawPlayer(){const ready=image=>!!(image&&image.complete&&image.naturalWidth>0);const moving=Math.abs(game.vx)>5;let image;if(game.attackAnim>0){const progress=1-game.attackAnim/.42;const index=Math.min(art.attack.length-1,Math.floor(progress*art.attack.length));image=art.attack[index];if(!ready(image))image=art.attack.find(ready)}else image=moving?art.walk[Math.floor(game.frame*10)%art.walk.length]:art.stand;if(!ready(image))image=ready(art.stand)?art.stand:(art.walk.find(ready)||null);if(!drawSprite(image,game.x-world.camera,game.y-world.cameraY,0.72,game.face>0)){const x=game.x-world.camera;ctx.fillStyle='#315cba';ctx.fillRect(x-10,game.y-38,20,28);ctx.fillStyle='#f1c6a0';ctx.beginPath();ctx.arc(x,game.y-46,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('初心者',x,game.y-60)}}
+function drawMonster(m){if(!m.alive)return;const image=mobArt[mobs[m.type].id],x=m.x-world.camera,screenY=m.y-world.cameraY;const drawn=drawSprite(image,x,screenY,0.72,m.dir<0);const h=drawn&&image.naturalHeight?image.naturalHeight*0.72:0;if(!drawn)return;rect(x-24,screenY-h-9,48,6,'#243b4d');rect(x-23,screenY-h-8,46*clamp(m.hp/m.max,0,1),4,'#dc4c55')}
+function drawDrops(){for(const d of game.drops)drawSprite(items[d.item],d.x-world.camera,d.y-world.cameraY+10,0.35)}
+function frame(){drawBackground();for(const m of game.monsters)drawMonster(m);drawDrops();drawPlayer();if(game.attackAnim>0){ctx.strokeStyle='#fff2a1';ctx.lineWidth=3;ctx.beginPath();ctx.arc(game.x-world.camera+game.face*30,game.y-world.cameraY-48,22,-1.0,1.0);ctx.stroke()}}
 function processLevelUps(){while(game.exp>=game.nextExp&&game.level<120&&!game.modal){game.exp-=game.nextExp;game.level++;game.nextExp+=game.level<10?3:game.level<30?6:game.level<70?10:15;game.maxHp+=5;game.maxMp+=3;game.hp=game.maxHp;game.mp=game.maxMp;game.atk+=1;onLevelUp();if(game.modal)break}}
 function awardExp(value){if(game.level>=120)return;game.exp+=value;processLevelUps();persist()}
 function onLevelUp(){
@@ -282,11 +282,11 @@ function update(dt){
   }
   if(landing){game.y=landing.y;game.vy=0;game.onGround=true;game.platformId=landing.platform.id}
  }
- if(!Number.isFinite(game.y)||game.y>H+90)recoverPlayerToMap();
+ if(!Number.isFinite(game.y)||game.y>world.height+90)recoverPlayerToMap();
  if(pendingAttack){attack();pendingAttack=false}if(pendingSkill){skill();pendingSkill=false}if(game.modal){updateUI();return}
  for(const m of game.monsters){if(!m.alive){m.respawn-=dt;if(m.respawn<=0){m.alive=true;m.hp=m.max;m.x=m.homeX;m.y=m.homeY;m.dir=m.homeX>world.width/2?-1:1;m.cd=0}continue}m.cd=Math.max(0,m.cd-dt);m.x+=m.dir*12*dt;if(m.x<=m.minX){m.x=m.minX;m.dir=1}else if(m.x>=m.maxX){m.x=m.maxX;m.dir=-1}if(m.platformId!==null){const p=mapPhysics.platforms.find(p=>p.id===m.platformId);if(p){const left=Math.max(m.minX,p.x1+8),right=Math.min(m.maxX,p.x2-8);if(right>=left){m.x=clamp(m.x,left,right);if(m.x===left)m.dir=1;else if(m.x===right)m.dir=-1;m.y=p.yAt(m.x)}else{m.x=m.homeX;m.y=m.homeY;m.dir=-m.dir}}}if(Math.abs(game.x-m.x)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}
  for(const d of game.drops){if(!d.got&&Math.abs(d.x-game.x)<35){d.got=true;game.gold+=3;say('拾取掉落物，金币 +3');persist()}}game.drops=game.drops.filter(d=>!d.got);
- world.camera=clamp(game.x-W*.43,0,Math.max(0,world.width-W));updateUI();
+ world.camera=clamp(game.x-W*.43,0,Math.max(0,world.width-W));world.cameraY=clamp(game.y-H*.58,0,Math.max(0,world.height-H));updateUI();
 }
 let pendingAttack=false,pendingSkill=false;
 function bindControls(){
