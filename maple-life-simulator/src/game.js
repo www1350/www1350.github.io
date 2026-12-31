@@ -41,7 +41,7 @@ const classInfo={
  warrior:{attackAction:'swingO1',label:'战士',town:'勇士部落',field:102010000,fieldName:'勇士村西入口',branch:['剑客','准骑士','枪战士'],third:['勇士','骑士','龙骑士'],fourth:['英雄','圣骑士','黑骑士'],skill:['强力攻击','群体攻击','斗气集中','葵花宝典'],branchSkills:[['强力攻击','群体攻击','斗气集中','葵花宝典'],['强力攻击','烈焰之剑','寒冰之剑','圣灵之剑'],['强力攻击','精准枪','龙之献祭','龙咆哮']],weapon:1302000,range:105,mult:2.3,maps:[102010000,101030000,106000100,106000101],mapNames:['勇士村西入口','勇士部落东部','幽深的峡谷Ⅱ','火焰之地Ⅰ']},
  mage:{attackAction:'spell1',label:'魔法师',town:'魔法密林',field:100040000,fieldName:'魔法森林南部',branch:['火毒巫师','冰雷巫师','牧师'],third:['火毒魔法师','冰雷魔法师','祭司'],fourth:['火毒魔导师','冰雷魔导师','主教'],skill:['魔法双击','火焰箭','冰冻术','魔法闪耀'],branchSkills:[['魔法双击','火焰箭','末日烈焰','火流星'],['魔法双击','冰冻术','落雷枪','冰河锁链'],['魔法双击','群体治愈','圣光','圣龙召唤']],weapon:1372000,range:250,mult:2.6,maps:[100040000,100040110,100040105,100040106],mapNames:['魔法森林南部','树林的底层','巫婆森林Ⅰ','巫婆森林Ⅱ']},
  bowman:{attackAction:'shoot1',label:'弓箭手',town:'射手村',field:100010000,fieldName:'射手村东部小山',branch:['猎人','弩弓手'],third:['射手','游侠'],fourth:['神射手','箭神'],skill:['断魂箭','爆炸箭','烈火箭','暴风箭雨'],branchSkills:[['断魂箭','爆炸箭','烈火箭','暴风箭雨'],['断魂箭','穿透箭','升龙弩','神弩']],weapon:1452000,range:260,mult:2.5,twoHanded:true,maps:[100010000,100020000,100030000,100030000],mapNames:['射手村东部小山','射手村东部草丛','射手村东部树林','射手村东部树林']},
- thief:{attackAction:'shoot1',label:'飞侠',town:'废弃都市',field:103010000,fieldName:'废都南方工地',branch:['刺客','侠客'],third:['无影人','独行客'],fourth:['隐士','侠盗'],skill:['双飞斩','诅咒术','影分身','三飞闪'],branchSkills:[['双飞斩','驱逐','影分身','三飞闪'],['双刀斩','回旋斩','落叶斩','暗杀']],weapon:1472000,range:250,mult:2.7,maps:[103010000,103010001,103020000,103030000],mapNames:['废都南方工地','坠落主义','逆恩森林Ⅰ','废都森林 I']}
+ thief:{attackAction:'swingO1',label:'飞侠',town:'废弃都市',field:103010000,fieldName:'废都南方工地',branch:['刺客','侠客'],third:['无影人','独行客'],fourth:['隐士','侠盗'],skill:['双飞斩','诅咒术','影分身','三飞闪'],branchSkills:[['双飞斩','驱逐','影分身','三飞闪'],['双刀斩','回旋斩','落叶斩','暗杀']],weapon:1472000,range:250,mult:2.7,maps:[103010000,103010001,103020000,103030000],mapNames:['废都南方工地','坠落主义','逆恩森林Ⅰ','废都森林 I']}
 };
 const mapStages=[
  {id:104000100,name:'明珠港郊外',mobs:['snail','blueSnail'],level:1},
@@ -110,7 +110,20 @@ function buildTrainingPlatforms(){
 function createMonsters(map,spawnPoints=null){
  if(!map||!map.mobs||map.town)return [];
  const result=[];
- (spawnPoints||[]).forEach((point,index)=>{
+ let usablePoints=(spawnPoints||[]).slice();
+ // 地图数据有时只返回 Foothold，却没有可匹配的 Mob 实例；不能因此生成一张空练级地图。
+ if(!usablePoints.length&&mapPhysics.platforms.length){
+  const types=map.mobs.filter(type=>mobs[type]);
+  const floors=mapPhysics.platforms.filter(p=>p.x2-p.x1>100).sort((a,b)=>(b.x2-b.x1)-(a.x2-a.x1));
+  const count=Math.min(8,Math.max(3,types.length*2));
+  for(let i=0;i<count&&floors.length;i++){
+   const platform=floors[i%floors.length],type=types[i%types.length];
+   const slots=Math.max(1,Math.ceil(count/floors.length)),slot=Math.floor(i/floors.length);
+   const ratio=(slot+1)/(slots+1),x=platform.x1+24+(platform.x2-platform.x1-48)*ratio;
+   usablePoints.push({type,x,y:platform.yAt(x),platform,minX:platform.x1+24,maxX:platform.x2-24});
+  }
+ }
+ usablePoints.forEach((point,index)=>{
   const base=mobs[point.type];if(!base)return;
   const platform=point.platform;
   const minX=Number.isFinite(point.minX)?point.minX:(platform?platform.x1+24:point.x-90);
@@ -164,7 +177,7 @@ async function getMapSpawnPoints(mapId,map){
  mapPhysics.spawnPoint=spawnPoint;
  mapSpawnCache.set(mapId,{points,platforms,bounds,spawnPoint});return points;
 }
-function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,mapLoading:false,platformId:null,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,attackAnim:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
+function fresh(){return {x:145,y:GROUND,vx:0,vy:0,onGround:true,mapLoading:false,platformId:null,face:1,hp:80,maxHp:80,mp:30,maxMp:30,atk:7,def:1,level:1,exp:0,nextExp:14,gold:0,kills:0,attackCd:0,attackAnim:0,skillCd:0,invuln:0,frame:0,classKey:null,branchIndex:-1,jobName:'初心者',skillName:'基础攻击',skillMult:1.5,skillRange:100,mapIndex:0,mapId:104000100,mapName:'明珠港郊外',drops:[],skillEffects:[],message:'初心者训练开始！打倒蜗牛和蓝蜗牛升级。',messageTime:5,modal:false,monsters:[]}}
 function setMap(index){
  const map=mapStages[index]||mapStages[0];game.mapIndex=index;game.mapId=map.id;game.mapName=map.name;
  game.drops=[];game.x=145;game.y=GROUND;game.vx=0;game.vy=0;game.onGround=false;game.platformId=null;game.mapLoading=true;world.camera=0;world.cameraY=0;world.height=H;
@@ -214,7 +227,15 @@ function drawSprite(image,x,feetY,scale=0.72,flip=false){if(!image||!image.compl
 function drawPlayer(){const ready=image=>!!(image&&image.complete&&image.naturalWidth>0);const moving=Math.abs(game.vx)>5;let image;if(game.attackAnim>0){const progress=1-game.attackAnim/.42;const index=Math.min(art.attack.length-1,Math.floor(progress*art.attack.length));image=art.attack[index];if(!ready(image))image=art.attack.find(ready)}else image=moving?art.walk[Math.floor(game.frame*10)%art.walk.length]:art.stand;if(!ready(image))image=ready(art.stand)?art.stand:(art.walk.find(ready)||null);if(!drawSprite(image,game.x-world.camera,game.y-world.cameraY,0.72,game.face>0)){const x=game.x-world.camera,screenY=game.y-world.cameraY;ctx.fillStyle='#315cba';ctx.fillRect(x-10,screenY-38,20,28);ctx.fillStyle='#f1c6a0';ctx.beginPath();ctx.arc(x,screenY-46,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('初心者',x,screenY-60)}}
 function drawMonster(m){if(!m.alive)return;const image=mobArt[mobs[m.type].id],x=m.x-world.camera,screenY=m.y-world.cameraY;const drawn=drawSprite(image,x,screenY,0.72,m.dir<0);const h=drawn&&image.naturalHeight?image.naturalHeight*0.72:0;if(!drawn)return;rect(x-24,screenY-h-9,48,6,'#243b4d');rect(x-23,screenY-h-8,46*clamp(m.hp/m.max,0,1),4,'#dc4c55')}
 function drawDrops(){for(const d of game.drops)drawSprite(items[d.item],d.x-world.camera,d.y-world.cameraY+10,0.35)}
-function frame(){drawBackground();for(const m of game.monsters)drawMonster(m);drawDrops();drawPlayer();if(game.attackAnim>0){ctx.strokeStyle='#fff2a1';ctx.lineWidth=3;ctx.beginPath();ctx.arc(game.x-world.camera+game.face*30,game.y-world.cameraY-48,22,-1.0,1.0);ctx.stroke()}}
+function drawSkillEffects(){
+ if(!game.skillEffects)return;
+ for(const e of game.skillEffects){
+  const t=1-e.life/e.maxLife,x=e.x+(e.tx-e.x)*t,y=e.y+(e.ty-e.y)*t;
+  ctx.save();ctx.translate(x,y);ctx.rotate(t*8);ctx.fillStyle='#e8f5ff';ctx.strokeStyle='#5e9bc8';ctx.lineWidth=2;
+  ctx.beginPath();for(let i=0;i<8;i++){const r=i%2?4:10,a=i*Math.PI/4-Math.PI/2;const px=Math.cos(a)*r,py=Math.sin(a)*r;i?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+ }
+}
+function frame(){drawBackground();for(const m of game.monsters)drawMonster(m);drawDrops();drawPlayer();drawSkillEffects();if(game.attackAnim>0){ctx.strokeStyle='#fff2a1';ctx.lineWidth=3;ctx.beginPath();ctx.arc(game.x-world.camera+game.face*30,game.y-world.cameraY-48,22,-1.0,1.0);ctx.stroke()}}
 function processLevelUps(){while(game.exp>=game.nextExp&&game.level<120&&!game.modal){game.exp-=game.nextExp;game.level++;game.nextExp+=game.level<10?3:game.level<30?6:game.level<70?10:15;game.maxHp+=5;game.maxMp+=3;game.hp=game.maxHp;game.mp=game.maxMp;game.atk+=1;onLevelUp();if(game.modal)break}}
 function awardExp(value){if(game.level>=120)return;game.exp+=value;processLevelUps();persist()}
 function onLevelUp(){
@@ -245,18 +266,31 @@ function setMapForLevel(showMessage){
  setMap(idx);if(!showMessage)game.messageTime=0;
 }
 function attack(){
- if(game.attackCd>0)return;game.attackCd=.45;game.attackAnim=.42;const range=game.classKey?classInfo[game.classKey].range:95;
+ if(game.attackCd>0)return;game.attackCd=.45;game.attackAnim=.42;
+ // 飞侠普通攻击使用近身爪击动作；双飞斩由职业技能键单独施放。
+ const range=game.classKey==='thief'?105:(game.classKey?classInfo[game.classKey].range:95);
  const target=game.monsters.filter(m=>m.alive&&Math.abs(m.x-game.x)<=range&&Math.abs(m.y-game.y)<60&&((m.x-game.x)*game.face>=-18)).sort((a,b)=>Math.abs(a.x-game.x)-Math.abs(b.x-game.x))[0];
  if(!target){say('没有命中目标，靠近怪物再攻击。');return}
  const damage=game.atk+Math.floor(Math.random()*4);target.hp-=damage;say('命中 '+mobs[target.type].name+'，造成 '+damage+' 点伤害');
  if(target.hp<=0){target.alive=false;target.respawn=3;game.kills++;game.gold+=mobs[target.type].level+2;game.drops.push({x:target.x,y:target.y-5,item:mobs[target.type].item});awardExp(target.exp)}
 }
 function skill(){
- if(game.skillCd>0||game.mp<5){say('MP 不足或技能尚未冷却。');return}game.skillCd=3;game.mp-=5;let count=0;
- for(const m of game.monsters){if(!m.alive||Math.abs(m.x-game.x)>game.skillRange||Math.abs(m.y-game.y)>70||((m.x-game.x)*game.face<-30))continue;
-  m.hp-=Math.round(game.atk*game.skillMult);count++;if(m.hp<=0){m.alive=false;m.respawn=3;game.kills++;game.gold+=mobs[m.type].level+2;game.drops.push({x:m.x,y:m.y-5,item:mobs[m.type].item});awardExp(m.exp)}if(game.modal)break;
+ if(game.skillCd>0||game.mp<5){say('MP 不足或技能尚未冷却。');return}
+ game.skillCd=3;game.mp-=5;
+ const isDoubleThrow=game.classKey==='thief'&&game.skillName==='双飞斩';
+ let count=0;
+ const candidates=game.monsters.filter(m=>m.alive&&Math.abs(m.x-game.x)<=game.skillRange&&Math.abs(m.y-game.y)<=70&&((m.x-game.x)*game.face>=-30)).sort((a,b)=>Math.abs(a.x-game.x)-Math.abs(b.x-game.x));
+ const hitList=isDoubleThrow?candidates.slice(0,1):candidates;
+ for(const m of hitList){
+  const damage=Math.round(game.atk*game.skillMult);
+  m.hp-=damage;count++;
+  if(isDoubleThrow){
+   game.skillEffects=game.skillEffects||[];
+   for(let n=0;n<2;n++)game.skillEffects.push({x:game.x+game.face*12,y:game.y-48-n*7,tx:m.x,ty:m.y-28,life:.24+n*.07,maxLife:.24+n*.07});
+  }
+  if(m.hp<=0){m.alive=false;m.respawn=3;game.kills++;game.gold+=mobs[m.type].level+2;game.drops.push({x:m.x,y:m.y-5,item:mobs[m.type].item});awardExp(m.exp)}if(game.modal)break;
  }
- say(count?game.skillName+'！命中 '+count+' 只怪物。':game.skillName+'！但没有命中怪物。');persist();
+ say(count?(isDoubleThrow?'双飞斩！双镖命中 '+count+' 只怪物。':game.skillName+'！命中 '+count+' 只怪物。'):(isDoubleThrow?'双飞斩！附近没有可攻击的目标。':game.skillName+'！但没有命中怪物。'));persist();
 }
 function update(dt){
  if(game.modal||game.mapLoading)return;game.frame+=dt;game.attackCd=Math.max(0,game.attackCd-dt);game.attackAnim=Math.max(0,game.attackAnim-dt);game.skillCd=Math.max(0,game.skillCd-dt);game.invuln=Math.max(0,game.invuln-dt);game.messageTime=Math.max(0,game.messageTime-dt);
@@ -285,6 +319,7 @@ function update(dt){
  if(!Number.isFinite(game.y)||game.y>world.height+90)recoverPlayerToMap();
  if(pendingAttack){attack();pendingAttack=false}if(pendingSkill){skill();pendingSkill=false}if(game.modal){updateUI();return}
  for(const m of game.monsters){if(!m.alive){m.respawn-=dt;if(m.respawn<=0){m.alive=true;m.hp=m.max;m.x=m.homeX;m.y=m.homeY;m.dir=m.homeX>world.width/2?-1:1;m.cd=0}continue}m.cd=Math.max(0,m.cd-dt);m.x+=m.dir*12*dt;if(m.x<=m.minX){m.x=m.minX;m.dir=1}else if(m.x>=m.maxX){m.x=m.maxX;m.dir=-1}if(m.platformId!==null){const p=mapPhysics.platforms.find(p=>p.id===m.platformId);if(p){const left=Math.max(m.minX,p.x1+8),right=Math.min(m.maxX,p.x2-8);if(right>=left){m.x=clamp(m.x,left,right);if(m.x===left)m.dir=1;else if(m.x===right)m.dir=-1;m.y=p.yAt(m.x)}else{m.x=m.homeX;m.y=m.homeY;m.dir=-m.dir}}}if(Math.abs(game.x-m.x)<42&&m.cd===0&&game.invuln===0){game.hp=Math.max(1,game.hp-Math.max(1,mobs[m.type].atk-game.def));game.invuln=1;m.cd=1.3;say(mobs[m.type].name+' 碰到了你！')}}
+ if(game.skillEffects){for(const e of game.skillEffects)e.life-=dt;game.skillEffects=game.skillEffects.filter(e=>e.life>0)}
  for(const d of game.drops){if(!d.got&&Math.abs(d.x-game.x)<35){d.got=true;game.gold+=3;say('拾取掉落物，金币 +3');persist()}}game.drops=game.drops.filter(d=>!d.got);
  world.camera=clamp(game.x-W*.43,0,Math.max(0,world.width-W));world.cameraY=clamp(game.y-H*.58,0,Math.max(0,world.height-H));updateUI();
 }
