@@ -84,7 +84,8 @@ async function loadMapLayers(mapId,bounds,preferredVersion='CMS/148'){
   });
   if(image&&image.naturalWidth&&image.naturalHeight)return [{layer:0,image,fullMap:true}];
  }
- // Do not mix independently cropped layer images: that reintroduces background/platform offsets.\n return [];
+ // Do not mix independently cropped layer images: that reintroduces background/platform offsets.
+ return [];
 }
 function footholdY(fh,x){const x1=Number(readField(fh,'x1','X1')),x2=Number(readField(fh,'x2','X2')),y1=Number(readField(fh,'y1','Y1')),y2=Number(readField(fh,'y2','Y2'));if(!Number.isFinite(x1+x2+y1+y2))return NaN;return x2===x1?y1:y1+(y2-y1)*(x-x1)/(x2-x1)}
 function findFootholdAt(x,referenceY,maxDelta=Infinity,footHalf=10){
@@ -279,7 +280,7 @@ function drawBackground(){
   return;
  }
  ctx.fillStyle='#8fd3e8';ctx.fillRect(0,0,W,H);
- if(art.mapLayers.length){
+ if(Array.isArray(art.mapLayers)&&art.mapLayers.length){
   const bounds=mapPhysics.bounds;ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
   const scale=world.width/bounds.width;
   for(const entry of art.mapLayers){const image=entry.image;if(!image.complete||!image.naturalWidth)continue;if(entry.fullMap)ctx.drawImage(image,-world.camera,-world.cameraY,world.width,world.mapHeight||image.naturalHeight*scale);else ctx.drawImage(image,-world.camera,-world.cameraY,image.naturalWidth*scale,image.naturalHeight*scale)}
