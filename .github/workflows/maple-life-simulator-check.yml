@@ -26,3 +26,23 @@ jobs:
           test -s maple-life-simulator/index.html
           test -s maple-life-simulator/src/styles.css
           test -s maple-life-simulator/src/game.js
+      - name: Check map rendering fallback regression
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const source = fs.readFileSync('maple-life-simulator/src/game.js', 'utf8');
+          const start = source.indexOf('async function loadMapLayers(');
+          const end = source.indexOf('\nfunction footholdY(', start);
+          if (start < 0 || end < 0) throw new Error('Map layer loader not found');
+          const loader = source.slice(start, end);
+          if (!/return\s+\[\]\s*;\s*\}\s*$/.test(loader)) {
+            throw new Error('Map layer loader must resolve to an empty array when remote map art is unavailable');
+          }
+          if (!source.includes('Array.isArray(art.mapLayers)&&art.mapLayers.length')) {
+            throw new Error('Renderer must guard mapLayers before reading length');
+          }
+          if (source.includes('offsets.\\\\n return []')) {
+            throw new Error('Escaped newline swallowed the map layer fallback return');
+          }
+          console.log('Map layer fallback regression checks passed');
+          NODE
