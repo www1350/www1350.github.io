@@ -41,7 +41,7 @@ jobs:
           if (!source.includes('Array.isArray(art.mapLayers)&&art.mapLayers.length')) {
             throw new Error('Renderer must guard mapLayers before reading length');
           }
-          if (source.includes('offsets.\\\\n return []')) {
+          if (source.includes('offsets.\\n return []')) {
             throw new Error('Escaped newline swallowed the map layer fallback return');
           }
           console.log('Map layer fallback regression checks passed');
